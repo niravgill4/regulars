@@ -10,6 +10,8 @@ import {
 } from '@regulars/contracts';
 
 const id = () => text('id').primaryKey();
+/** Counts up as rows are added, for "the latest one". */
+const seq = () => integer('seq').generatedAlwaysAsIdentity();
 const createdAt = () => text('created_at').notNull();
 const updatedAt = () => text('updated_at').notNull();
 const vendorRef = () => text('vendor_id').notNull().references(() => vendors.id, { onDelete: 'cascade' });
@@ -157,6 +159,11 @@ export const calibrationRecords = pgTable('calibration_records', {
   status: text('status', { enum: CALIBRATION_STATUSES }).notNull(),
   /** Everything the forecast engine returned, including the fitted parameter draws. */
   engine_output: jsonb('engine_output'),
+  /** The stops this was fitted to, so a result can be reproduced, and their fingerprint. */
+  history: jsonb('history'),
+  history_hash: text('history_hash'),
+  /** The order rows were added in. */
+  seq: seq(),
 }, (t) => [index('calibration_vendor').on(t.vendor_id, t.run_at)]);
 
 export const scenarios = pgTable('scenarios', {
@@ -168,7 +175,12 @@ export const scenarios = pgTable('scenarios', {
   changes: jsonb('changes').notNull(),
   status: text('status', { enum: SCENARIO_STATUSES }).notNull().default('draft'),
   result_id: text('result_id').references((): AnyPgColumn => results.id, { onDelete: 'set null' }),
+  /** One plain sentence per change, written when the changes were checked. */
+  summary: jsonb('summary'),
+  create_hash: text('create_hash').notNull().default(''),
+  seq: seq(),
   created_at: createdAt(),
+  updated_at: text('updated_at').notNull().default(''),
 }, (t) => [index('scenarios_vendor').on(t.vendor_id)]);
 
 export const results = pgTable('results', {
@@ -184,9 +196,43 @@ export const results = pgTable('results', {
   by_segment: jsonb('by_segment').notNull(),
   by_location: jsonb('by_location').notNull(),
   narrative: text('narrative'),
+  narrative_source: text('narrative_source', { enum: ['llm', 'template'] }),
   assumptions: jsonb('assumptions').notNull(),
+  /** The rest of the result: confidence, data state, limitations, the rough regulars figure. */
+  details: jsonb('details'),
   created_at: createdAt(),
 }, (t) => [index('results_scenario').on(t.scenario_id)]);
+
+/** Background work: simulations and calibrations. See src/jobs/worker.ts. */
+export const jobs = pgTable('jobs', {
+  id: id(),
+  vendor_id: vendorRef(),
+  kind: text('kind', { enum: ['scenario', 'calibration'] }).notNull(),
+  /** Kept when the scenario is deleted, so the worker can still close the job. */
+  scenario_id: text('scenario_id').references(() => scenarios.id, { onDelete: 'set null' }),
+  status: text('status', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
+  step: text('step', { enum: ['learning', 'simulating', 'writing'] }),
+  attempts: integer('attempts').notNull().default(0),
+  error_code: text('error_code', { enum: ['not_enough_data', 'invalid_change', 'engine_failed', 'interrupted'] }),
+  error_message: text('error_message'),
+  /** For a scenario: its changes and plain sentences as they were when the run was asked for. */
+  input: jsonb('input'),
+  created_at: createdAt(),
+  heartbeat_at: text('heartbeat_at'),
+  finished_at: text('finished_at'),
+  seq: seq(),
+}, (t) => [
+  index('jobs_status').on(t.status, t.created_at), index('jobs_scenario').on(t.scenario_id),
+  // At most one run of a scenario waits or runs at a time.
+  uniqueIndex('jobs_one_active').on(t.scenario_id).where(sql`status IN ('queued', 'running')`),
+]);
+
+/** Runs asked for, for the daily limit. Tied to the account, so deleting a vendor does not reset it. */
+export const runLog = pgTable('run_log', {
+  job_id: text('job_id').primaryKey(),
+  owner_id: text('owner_id').notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  created_at: createdAt(),
+}, (t) => [index('run_log_owner').on(t.owner_id, t.created_at)]);
 
 /** One day of hourly weather per rounded coordinate. */
 export const weatherCache = pgTable('weather_cache', {

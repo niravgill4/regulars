@@ -3,6 +3,8 @@ import { attachDatabasePool, waitUntil } from '@vercel/functions';
 import { createApp } from './app.ts';
 import { serverDatabase } from './db/client.ts';
 import { resendEmailSender } from './email/sender.ts';
+import { hostedEngine } from './engine/hosted.ts';
+import { llmFromEnv } from './narrative/llm.ts';
 import { readSettings } from './settings.ts';
 import { openMeteo } from './weather/provider.ts';
 
@@ -19,5 +21,6 @@ export function hostedApp(env: Record<string, string | undefined> = process.env)
   return createApp({
     db, weather: env.WEATHER_PROVIDER === 'none' ? null : openMeteo(), now: () => new Date(),
     email: resendEmailSender(resend), appUrl, allowedEmails, cardKey, background: waitUntil,
+    engine: hostedEngine(env.ENGINE_URL), llm: llmFromEnv(env),
   });
 }

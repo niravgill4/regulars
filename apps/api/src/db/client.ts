@@ -5,6 +5,8 @@ import { Pool } from 'pg';
 import * as schema from './schema.ts';
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+/** Inside a transaction. Use it for every query there: PGlite has one connection and would wait on itself. */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** A server's tables are made by `db:migrate`, not here: many copies of the app start at once. */
 export function serverDatabase(url: string) {

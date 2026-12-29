@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { serverDatabase } from './db/client.ts';
 import { localDatabase } from './db/local.ts';
 import { localEmailSender, resendEmailSender } from './email/sender.ts';
+import { localEngine } from './engine/run.ts';
+import { llmFromEnv } from './narrative/llm.ts';
 import { readSettings } from './settings.ts';
 import { openMeteo } from './weather/provider.ts';
 
@@ -38,5 +40,7 @@ export async function localDeps() {
     email: resend ? resendEmailSender(resend) : localEmailSender(fileURLToPath(new URL('../data/outbox', import.meta.url))),
     appUrl,
     allowedEmails,
+    engine: localEngine(),
+    llm: llmFromEnv(process.env),
   };
 }

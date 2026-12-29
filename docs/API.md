@@ -42,6 +42,70 @@ Deleting a vendor that is not yours answers 204 and deletes nothing.
 
 Stop list filters: `location_id`, `truck_id`, `from`, `to`, `limit` (default 200), `offset`. Newest first.
 
+## What-ifs and the model (Phase 5)
+
+Types: `packages/contracts/src/scenarios.ts`. All paths below start with `/api/vendors/:vendorId`.
+
+| Method and path | Send | Success | Does |
+|---|---|---|---|
+| GET `/model` | | 200 `ModelStatus` | What the model knows now. Starts nothing |
+| POST `/model/refresh` | `{ "id" }` | 202 `Run`, or 200 when already up to date | Calibrate on the current stops, in the background |
+| GET `/schedule` | | 200 `Schedule` | The weekly pattern forecasts carry forward. The builder starts from this |
+| POST `/scenarios/preview` | `{ "changes" }` | 200 `ScenarioPreview` | Checks the changes and puts them in plain words. Saves nothing |
+| GET `/scenarios` | | 200 `ScenarioList` | Newest first |
+| POST `/scenarios` | `{ "id", "name", "changes" }` | 201 `Scenario` | Save a draft |
+| GET `/scenarios/:id` | | 200 `Scenario` | **Poll this while a run is going** |
+| PATCH `/scenarios/:id` | `{ "name"?, "changes"? }` | 200 `Scenario` | New changes make it a draft again and drop the old result |
+| DELETE `/scenarios/:id` | | 204 | Also removes its results and runs |
+| POST `/scenarios/:id/duplicate` | `{ "id", "name"? }` | 201 `Scenario` | A draft copy |
+| POST `/scenarios/:id/run` | `{ "id" }` | 202 `Run` | Queue a simulation |
+| GET `/scenarios/:id/result` | | 200 `Result` | The latest result. 404 before the first run finishes |
+
+### Changes
+
+`changes` holds 1 to 10 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.
+
+| `type` | Fields |
+|---|---|
+| `move_stop` | `from_location`, `to_location`, `weekday` |
+| `add_stop` | `location_id`, `weekday`, `start`, `end` |
+| `drop_stop` | `location_id`, `weekday` |
+| `change_hours` | `location_id`, `weekday`, `start`, `end` |
+| `change_prices` | `percent` (10 is 10% up), at most one |
+| `skip_weather_days` | `threshold_mm`, at most one |
+
+The stop changes also take an optional `truck_id`, only needed with more than one truck.
+`change_menu` and per-item prices from 3.1 are refused: the records hold no menu, so nothing could be forecast.
+
+A change that does not fit the current schedule (dropping a stop that isn't there, two stops at once) is
+400 `invalid_request` with `fields["changes.0"]`, numbered by position.
+
+### Running
+
+1. `POST …/run` with a new UUID. Sending the same id again returns the same run, so it is safe to resend.
+   While a run is queued or running, another call returns that run.
+2. Poll `GET /scenarios/:id` every second or two. Show `run.message` as the status line. The owner can leave
+   the page: the run carries on. There are no push notifications.
+3. `status: "done"`: fetch `/result`. `status: "failed"`: show `run.error.message` and offer to run again,
+   with a new id.
+
+| Error | When |
+|---|---|
+| 409 `not_enough_data` | Still learning. `error.missing` has the weeks and stops needed |
+| 409 `busy` | PATCH of `changes` while it is running |
+| 429 `daily_limit` | 20 runs per account in 24 hours |
+| 409 `id_conflict` | An `id` already used for something else |
+| 503 `engine_unavailable` | The forecast engine could not be started |
+
+### Showing results
+
+- Ranges are `{ p10, p50, p90 }`. Show the range, with `p50` as "most likely". Never show `p50` alone.
+- `null` means not available (no order counts, or only one location). It does not mean zero.
+- `delta` is what changes against today's schedule, per average week. Money is cents.
+- There are no customer groups. `regulars_estimate` is one rough figure and must be labelled a guess.
+- Show `calibration`, `confidence.reasons`, `assumptions` and `disclaimer` on every result.
+- `stale_message`, when set, is the banner of 6.3.
+
 ## Rules the web app can rely on
 - The client picks every `id` (a UUID). Sending the same create again returns 200 and changes nothing, so an offline queue can resend. The same id with other content, or from another owner, is 409 `id_conflict`.
 - A second stop for the same truck, location, date and start is 409 `duplicate_stop`, with `existing_id`.

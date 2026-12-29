@@ -8,7 +8,7 @@ export class HttpError extends Error {
     readonly status: Status,
     readonly code: ApiError['error']['code'],
     message: string,
-    readonly extra: Pick<ApiError['error'], 'fields' | 'existing_id'> = {},
+    readonly extra: Pick<ApiError['error'], 'fields' | 'existing_id' | 'missing'> = {},
   ) {
     super(message);
   }

@@ -4,6 +4,8 @@ import { LOCAL_HOSTS } from './settings.ts';
 import { HttpError } from './lib/errors.ts';
 import { gunzip } from './lib/gunzip.ts';
 import { authRoutes } from './routes/auth.ts';
+import { modelRoutes } from './routes/model.ts';
+import { scenarioRoutes } from './routes/scenarios.ts';
 import { cardVisitRoutes } from './routes/card-visits.ts';
 import { importRoutes } from './routes/imports.ts';
 import { requireOwner, type AppDeps } from './routes/context.ts';
@@ -64,6 +66,8 @@ export function createApp(deps: AppDeps) {
   app.route('/api/vendors/:vendorId/trucks', placeRoutes(deps, 'truck'));
   app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
   app.route('/api/vendors/:vendorId/stops', stopRoutes(deps));
+  app.route('/api/vendors/:vendorId/scenarios', scenarioRoutes(deps));
+  app.route('/api/vendors/:vendorId', modelRoutes(deps));
   app.route('/api/vendors/:vendorId/imports', importRoutes(deps));
   app.route('/api/vendors/:vendorId/card-visits', cardVisitRoutes(deps));
 

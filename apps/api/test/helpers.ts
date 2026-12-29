@@ -12,10 +12,12 @@ export async function setup(deps: Partial<AppDeps> = {}) {
   const query = async (text: string) => (await db.execute(sql.raw(text)) as unknown as { rows: Record<string, unknown>[] }).rows;
   const outbox: Email[] = [];
   const clock = { now: NOW };
-  const app = createApp({
+  const all = {
     db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', cardKey: 'test-card-key',
-    email: { send: async (mail) => { outbox.push(mail); } }, ...deps,
-  });
+    email: { send: async (mail) => { outbox.push(mail); } },
+    engine: async () => { throw new Error('This test has no forecast engine.'); }, llm: null, ...deps,
+  } satisfies AppDeps;
+  const app = createApp(all);
 
   /** A request with no session. */
   async function send<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -42,7 +44,7 @@ export async function setup(deps: Partial<AppDeps> = {}) {
   const call = async <T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
     send<T>(method, path, body, { cookie: await cookie(), ...headers });
 
-  return { app, db, query, call, send, signIn, cookie, outbox, clock };
+  return { app, db, query, call, send, signIn, cookie, outbox, clock, deps: all as AppDeps };
 }
 
 export const tokenIn = (mail: Email) => new URL(mail.text.match(/https?:\/\/\S+/)![0]).hash.replace('#token=', '');

@@ -6,7 +6,9 @@ import { sessionOwner } from '../auth.ts';
 import type { Db } from '../db/client.ts';
 import { vendors } from '../db/schema.ts';
 import type { EmailSender } from '../email/sender.ts';
+import type { Engine } from '../engine/types.ts';
 import { HttpError, notFound } from '../lib/errors.ts';
+import type { LlmClient } from '../narrative/llm.ts';
 import type { WeatherProvider } from '../weather/provider.ts';
 
 export type AppDeps = {
@@ -22,6 +24,12 @@ export type AppDeps = {
   background?: (work: Promise<unknown>) => void;
   /** The only addresses that may sign in, lower case. Anyone may when there is no list. */
   allowedEmails?: ReadonlySet<string> | null;
+  /** The forecast engine (engine/run.ts). */
+  engine: Engine;
+  /** Writes result summaries. Null without LLM settings: the template is used. */
+  llm: LlmClient | null;
+  /** Parameter draws per calibration. Tests use fewer than the default 500. */
+  draws?: number;
 };
 
 export const mayEnter = ({ allowedEmails }: AppDeps, email: string) => !allowedEmails || allowedEmails.has(email);

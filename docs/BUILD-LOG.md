@@ -10,6 +10,9 @@
 | Sign-in | Email links, sessions, per-owner access, tests, docs | Claude Sonnet 5.6, high effort |
 | 3, 4 | Forecast engine, calibration, backtest, tests, calibration storage | Claude Sonnet 5.6, high effort |
 | 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
+| 5 | Scenario mapping, scenario and model API, job queue, result storage, summaries, tests | Claude Sonnet 5.6, high effort |
+| 5 | Number extraction for the summary check (`narrative/numbers.ts`) and its tests | Claude Haiku 5.5 |
+| 5 | Independent code review | Claude Sonnet 5.6 (subagent) |
 
 ## Phase 0 and 1, finished 2026-12-29
 - 38 tests pass and the type check is clean (Linux, Node 22). `generate.py --check` passes on Python 3.11, 3.12 and 3.13.
@@ -62,3 +65,15 @@ Backtest, seed 7, last 8 weeks held out:
 - Not checked: a real phone, Safari, a screen reader, upload time on a mobile connection.
 - Known limits: two services at one place on one day become one stop. A Clover partial refund on a paid order is not subtracted.
 - No independent code review yet.
+
+## Phase 5 backend, 2026-12-29
+- `test-first-implementation` used.
+- A what-if on the brewery fixture, over the running API: about 20 seconds the first time (fitting the model) and about 1 second to simulate. Under the 60 second target.
+- A review found 12 defects, among them a change made while a run was starting being run under the old description, and summaries with some currencies passing with a flipped sign. All fixed, each with a test.
+- Not checked: a real language model (no key). The endpoint call is tested against a stand-in, so summaries have only been seen from the template.
+- Different from the brief on purpose:
+  - No customer groups. The owner chose one rough figure for how many regulars there are (2026-12-29).
+  - No persona descriptions, for the same reason.
+  - `change_menu` and per-item prices are refused: the records hold no menu.
+  - A moved stop never draws less at a place the truck already serves than that place draws now.
+- Left for later: the scenario builder and results screens (their own thread), comparing scenarios (Phase 7), notifications (V2).

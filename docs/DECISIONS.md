@@ -43,9 +43,12 @@ Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
 - The weather cache is shared by all owners, so a fast answer can show that someone had a stop near there that day. Fix before anyone but the owner can sign in.
 - Add account deletion. Deleting a vendor leaves the account's email address stored (Part 8, due in Phase 7).
 - **Weather:** Open-Meteo. Coordinates are rounded to about 1 km before they are sent. **Its free service is for non-commercial use only** (https://open-meteo.com/en/terms, read 2026-12-29: under 10,000 calls a day, CC BY 4.0). Selling Regulars needs a paid plan or another provider, and the UI needs attribution.
-- **Jobs:** not needed yet. Plan for Phase 5: a jobs table in the database and one local worker process.
+- **Jobs:** a `jobs` table and one worker loop inside the API process (`apps/api/src/jobs/worker.ts`). The engine runs as a separate Python process per call. A job is claimed with a conditional update and kept alive with a heartbeat, so a second worker process would be safe. A hosted build can call `runNextJob` its own way and replace `localEngine`.
+- **Summaries:** any OpenAI-compatible API, set with `LLM_API_KEY`, `LLM_MODEL_NAME` and `LLM_BASE_URL` (default `https://api.openai.com/v1`). Without a key, or when a summary uses a number that is not in the result, the template is used. The model gets the worded figures and location names, never stop rows or addresses.
+- **Runs:** at most 20 an account in 24 hours (10.2).
 - **MiroFish:** separate service, unmodified, pinned as a submodule. See `MIROFISH-CHANGES.md`.
 
 ## Decided by the owner, 2026-12-29
 - **Sign-in:** build it now, alongside Phase 2.
 - **Phase 5:** call the LLM directly for personas and summaries, not through MiroFish. MiroFish's HTTP API has no call that turns aggregated numbers into either. It stays a submodule but is not part of the running app, so no Zep key is needed. Row 4 above still applies: the same OpenAI-compatible settings.
+- **Counting regulars:** one rough, wide figure marked as a guess, with no customer groups. Sales imports will also read hashed card digits, to measure repeat visits later (Phase 6).

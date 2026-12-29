@@ -3,6 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readSettings } from '../src/config.ts';
 import { resendEmailSender } from '../src/email/sender.ts';
+import { hostedEngine } from '../src/engine/hosted.ts';
+import type { EngineError } from '../src/engine/types.ts';
 import { setup, tokenIn } from './helpers.ts';
 
 const ME = 'owner@example.com';
@@ -91,5 +93,36 @@ describe('sending the email', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).name).toBe('ResendError 403');
     expect(String(error)).not.toMatch(/secret|owner@/);
+  });
+});
+
+describe('the forecast engine on the web', () => {
+  const URL_ = 'https://engine.internal/';
+  const answering = (status: number, body: unknown) => vi.fn<typeof fetch>(async () => new Response(
+    typeof body === 'string' ? body : JSON.stringify(body), { status }));
+  const failure = (engine: ReturnType<typeof hostedEngine>) => engine({ command: 'plan' }).catch((e: EngineError) => e);
+
+  it('posts the request and returns the answer, with a time limit', async () => {
+    const fetcher = answering(200, { slots: [] });
+    expect(await hostedEngine(URL_, fetcher)({ command: 'plan', as_of: '2026-12-29' })).toEqual({ slots: [] });
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect([url, init!.method]).toEqual([URL_, 'POST']);
+    expect(JSON.parse(init!.body as string)).toEqual({ command: 'plan', as_of: '2026-12-29' });
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('keeps why the engine said no', async () => {
+    const change = await failure(hostedEngine(URL_, answering(400, { error: { code: 'invalid_change', message: 'No such stop.', index: 1 } })));
+    expect(change).toMatchObject({ code: 'invalid_change', message: 'No such stop.', detail: { index: 1 } });
+    const missing = { weeks: 2, stops: 6 };
+    const early = await failure(hostedEngine(URL_, answering(422, { error: { code: 'not_enough_data', message: 'Not yet.', missing } })));
+    expect(early).toMatchObject({ code: 'not_enough_data', detail: { missing } });
+  });
+
+  it('calls any other answer a failure, and no answer unavailable', async () => {
+    expect(await failure(hostedEngine(URL_, answering(502, '<html>')))).toMatchObject({ code: 'failed' });
+    expect(await failure(hostedEngine(URL_, async () => { throw new TypeError('fetch failed'); })))
+      .toMatchObject({ code: 'unavailable' });
+    expect(await failure(hostedEngine(undefined))).toMatchObject({ code: 'unavailable' });
   });
 });
