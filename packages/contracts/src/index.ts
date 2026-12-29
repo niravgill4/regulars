@@ -1,6 +1,7 @@
 // The typed JSON contract between the web app and the API. Money is integer cents.
 // Dates are YYYY-MM-DD and times are HH:MM, both in the vendor's local timezone.
 import { z } from 'zod';
+import { localDate, localTime } from './time.ts';
 
 export const LOCATION_TYPES = ['office', 'brewery', 'event', 'street', 'school', 'hospital', 'construction', 'other'] as const;
 export const PERMIT_STATUSES = ['yes', 'no', 'pending', 'unknown'] as const;
@@ -16,8 +17,7 @@ const id = z.uuid();
 const name = z.string().trim().min(1).max(120);
 const longText = z.string().max(2000);
 const cents = z.number().int().min(0).max(100_000_000);
-export const localDate = z.iso.date();
-export const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time like 11:30.');
+export { localDate, localTime };
 
 const timezone = z.string().refine((tz) => {
   try {
@@ -152,9 +152,14 @@ export type StopList = { items: Stop[]; total: number };
 
 export type ApiError = {
   error: {
-    code: 'invalid_request' | 'not_found' | 'id_conflict' | 'duplicate_stop' | 'in_use' | 'forbidden' | 'unauthorized' | 'invalid_link' | 'too_many_requests' | 'email_failed' | 'unsupported_media_type' | 'too_large' | 'internal';
+    code: 'invalid_request' | 'not_found' | 'id_conflict' | 'duplicate_stop' | 'in_use' | 'forbidden' | 'unauthorized' | 'invalid_link' | 'too_many_requests' | 'email_failed' | 'unsupported_media_type' | 'too_large' | 'internal'
+      | 'not_enough_data' | 'busy' | 'daily_limit' | 'engine_unavailable';
     message: string;
     fields?: Record<string, string>;
     existing_id?: string;
+    /** With not_enough_data: what is still needed before forecasts unlock. */
+    missing?: { weeks: number; stops: number };
   };
 };
+
+export * from './scenarios.ts';
