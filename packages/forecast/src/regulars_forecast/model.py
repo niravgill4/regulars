@@ -51,3 +51,10 @@ def habit_update(value, probability):
 def carry_over(old, typical_new, carryover):
     """Affinity for a moved stop: keep a share of the old place, the rest is typical of the new."""
     return carryover * old + (1.0 - carryover) * typical_new
+
+
+def moved_value(old, own, share, has_own: bool):
+    """Pull or habit of a moved stop. A destination the truck already serves never draws
+    less than it does now."""
+    blend = carry_over(old, own, share)
+    return np.maximum(own, blend) if has_own else blend

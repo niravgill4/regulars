@@ -74,6 +74,18 @@ class ParamSet:
                           mask=np.concatenate([out.mask, open_to], axis=1))
         return out
 
+    def add_moved(self, key: str, from_id: str, to_id: str, share: np.ndarray, has_own: bool) -> "ParamSet":
+        """A column for a stop moved from one place to another (build prompt 5.8). It stands in
+        for the destination, with a share of the old place's pull."""
+        old, new = self.location_ids.index(from_id), self.location_ids.index(to_id)
+        place = self.a[..., None] * self.location_affinity  # (D, S, L)
+        moved = model.moved_value(place[:, :, old], place[:, :, new], share[:, None], has_own)
+        place = np.concatenate([place, moved[..., None]], axis=2)
+        total = place.sum(axis=2)
+        return replace(self, location_ids=self.location_ids + [key], a=total,
+                       location_affinity=place / np.maximum(total, 1e-12)[..., None],
+                       mask=np.concatenate([self.mask, self.mask[:, new:new + 1]], axis=1))
+
     def with_sizes(self, size) -> "ParamSet":
         return replace(self, size=np.asarray(size, dtype=float))
 
@@ -116,6 +128,17 @@ class ParamSet:
 
 
 @dataclass(frozen=True, eq=False)
+class Carry:
+    """The habit a moved stop starts with, taken on its first day. Indexes into location_ids."""
+    moved: int
+    old: int
+    new: int
+    share: np.ndarray  # (D,)
+    has_own: bool
+    day: int           # date ordinal
+
+
+@dataclass(frozen=True, eq=False)
 class Timeline:
     """Stops in date order, as arrays. precip and active may differ per draw (first axis D or 1)."""
     day: np.ndarray       # (n,) date ordinal
@@ -139,7 +162,8 @@ class Timeline:
             drive=np.array([history.locations[s.location_id].drive_minutes for s in stops]))
 
 
-def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarray | None = None) -> np.ndarray:
+def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarray | None = None,
+                        carries: list | tuple = ()) -> np.ndarray:
     """Chance that a member of each group visits each stop, shape (D, S, n).
 
     Stops on the same day compete with each other and with not visiting (5.4).
@@ -164,6 +188,11 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
     always = active.all(axis=0) & open_to.all(axis=0)
     for begin, end in zip(starts, np.r_[starts[1:], n]):
         day = line.day[begin]
+        while carries and day >= carries[0].day:
+            c, carries = carries[0], carries[1:]
+            faded = lambda loc: habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
+            habit[:, :, c.moved] = model.moved_value(faded(c.old), faded(c.new), c.share[:, None], c.has_own)
+            last[:, c.moved] = day
         if end - begin == 1 and always[begin]:
             # One stop that runs in every draw: the logit is a logistic. Same rule, less work.
             loc = line.location[begin]

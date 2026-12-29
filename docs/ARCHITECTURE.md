@@ -1,7 +1,8 @@
 # Architecture
 
     web app (Phase 2) -> API (apps/api) -> SQLite
-                              |-> forecast engine (Python, packages/forecast, JSON over stdin)
+                              |-> worker loop -> forecast engine (Python, packages/forecast, JSON over stdin)
+                              |             `-> language model, for summaries only (optional)
                               |-> Open-Meteo (weather)
     MiroFish (vendor/mirofish): separate service, personas and summaries only, never numbers. Not wired in.
 

@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db/client.ts';
 import { localEmailSender } from './email/sender.ts';
+import { localEngine } from './engine/run.ts';
+import { llmFromEnv } from './narrative/llm.ts';
 import { openMeteo } from './weather/provider.ts';
 
 export function appOrigin(value = 'http://localhost:3000') {
@@ -21,5 +23,7 @@ export function localDeps() {
     // The only sender so far. No email provider has been chosen.
     email: localEmailSender(fileURLToPath(new URL('../data/outbox', import.meta.url))),
     appUrl: appOrigin(process.env.APP_URL),
+    engine: localEngine(),
+    llm: llmFromEnv(process.env),
   };
 }
