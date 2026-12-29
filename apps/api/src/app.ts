@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { LOCAL_HOSTS } from './config.ts';
 import { HttpError } from './lib/errors.ts';
 import { authRoutes } from './routes/auth.ts';
 import { requireOwner, type AppDeps } from './routes/context.ts';
@@ -9,7 +10,6 @@ import { vendorRoutes } from './routes/vendors.ts';
 
 export type { AppDeps };
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 /** The only /api routes that work without a session. */
 const OPEN_ROUTES = new Set(['/api/auth/link', '/api/auth/verify', '/api/auth/sign-out']);
 
@@ -20,11 +20,12 @@ export function createApp(deps: AppDeps) {
     { status: error.status },
   );
 
-  // This build is local only, so only this computer may call the API. See docs/DECISIONS.md.
-  // The JSON rule also stops other web pages using an owner's session cookie to write.
+  const webHost = new URL(deps.appUrl).hostname;
+  // Only this computer and the app's own web address get answers, so another name pointed at
+  // the server is refused. The JSON rule also stops other web pages using an owner's session cookie to write.
   app.use('*', async (c, next) => {
     const host = (c.req.header('host') ?? '').replace(/:\d+$/, '');
-    if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, 'forbidden', 'This API only answers on this computer.');
+    if (!LOCAL_HOSTS.has(host) && host !== webHost) throw new HttpError(403, 'forbidden', 'This API does not answer at that address.');
     const writes = c.req.method === 'POST' || c.req.method === 'PATCH' || c.req.method === 'PUT';
     if (writes && !c.req.header('content-type')?.startsWith('application/json')) {
       throw new HttpError(415, 'unsupported_media_type', 'Send the request as JSON.');

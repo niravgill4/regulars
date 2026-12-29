@@ -1,0 +1,92 @@
+// What changes once the app is on the internet: who may sign in, which host names answer,
+// and how the sign-in email leaves. See docs/HOSTING.md.
+import { describe, expect, it, vi } from 'vitest';
+import { readSettings } from '../src/config.ts';
+import { resendEmailSender } from '../src/email/sender.ts';
+import { setup, tokenIn } from './helpers.ts';
+
+const ME = 'owner@example.com';
+const STRANGER = 'stranger@example.com';
+const HOSTED = { APP_URL: 'https://regulars.example', OWNER_EMAILS: ME, RESEND_API_KEY: 'key' };
+
+describe('who may sign in', () => {
+  const only = () => setup({ allowedEmails: new Set([ME]) });
+
+  it('gives a stranger the same answer, but sends and stores nothing', async () => {
+    const { send, db, outbox } = only();
+    const res = await send('POST', '/api/auth/link', { email: STRANGER });
+    expect([res.status, res.body]).toEqual([202, { sent: true }]);
+    expect(outbox).toHaveLength(0);
+    expect(db.$client.prepare('select * from sign_in_links').all()).toEqual([]);
+  });
+
+  it('lets the owner in, however the address is typed', async () => {
+    const { send, signIn, outbox } = only();
+    await signIn(' Owner@Example.com ');
+    expect(outbox).toHaveLength(1);
+    expect((await send('GET', '/api/auth/session')).status).toBe(401);
+  });
+
+  it('refuses a link and a session for an address that was removed from the list', async () => {
+    const allowedEmails = new Set([ME]);
+    const { send, signIn, outbox } = setup({ allowedEmails });
+    const cookie = await signIn(ME);
+    await send('POST', '/api/auth/link', { email: ME });
+    allowedEmails.delete(ME);
+    expect((await send('GET', '/api/auth/session', undefined, { cookie })).status).toBe(401);
+    expect((await send('POST', '/api/auth/verify', { token: tokenIn(outbox.at(-1)!) })).status).toBe(400);
+  });
+});
+
+describe('which host names answer', () => {
+  it('answers on the web address as well as this computer, and nowhere else', async () => {
+    const { send } = setup({ appUrl: 'https://regulars.example' });
+    expect((await send('GET', '/health', undefined, { host: 'regulars.example' })).status).toBe(200);
+    expect((await send('GET', '/health')).status).toBe(200);
+    expect((await send('GET', '/health', undefined, { host: 'evil.example' })).status).toBe(403);
+  });
+});
+
+describe('settings', () => {
+  it('needs nothing on your own computer, and lets anyone sign in there', () => {
+    expect(readSettings({})).toEqual({ appUrl: 'http://localhost:3000', allowedEmails: null, resend: null });
+  });
+
+  it('reads the owner list and the email key on the web', () => {
+    expect(readSettings({ ...HOSTED, OWNER_EMAILS: ' Owner@Example.com, two@example.com ' })).toEqual({
+      appUrl: 'https://regulars.example',
+      allowedEmails: new Set([ME, 'two@example.com']),
+      resend: { apiKey: 'key', from: 'Regulars <onboarding@resend.dev>' },
+    });
+  });
+
+  it('refuses to start on the web without an owner, an email key or https', () => {
+    expect(() => readSettings({ ...HOSTED, OWNER_EMAILS: ' ' })).toThrow('OWNER_EMAILS');
+    expect(() => readSettings({ ...HOSTED, RESEND_API_KEY: '' })).toThrow('RESEND_API_KEY');
+    expect(() => readSettings({ ...HOSTED, APP_URL: 'http://regulars.example' })).toThrow('https');
+    expect(() => readSettings({ ...HOSTED, OWNER_EMAILS: 'not-an-address' })).toThrow('OWNER_EMAILS');
+  });
+});
+
+describe('sending the email', () => {
+  const mail = { to: ME, subject: 'Hello', text: 'https://regulars.example/sign-in/verify#token=secret' };
+
+  it('hands the message to Resend, with a time limit', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response('{"id":"1"}', { status: 200 }));
+    await resendEmailSender({ apiKey: 'key', from: 'Regulars <a@example.com>' }, fetcher).send(mail);
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init!.method).toBe('POST');
+    expect(new Headers(init!.headers).get('authorization')).toBe('Bearer key');
+    expect(JSON.parse(init!.body as string)).toEqual({ from: 'Regulars <a@example.com>', ...mail });
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('fails with the status only, never the message or the link', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(`no: ${mail.to} ${mail.text}`, { status: 403 }));
+    const error = await resendEmailSender({ apiKey: 'key', from: 'a@example.com' }, fetcher).send(mail).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).name).toBe('ResendError 403');
+    expect(String(error)).not.toMatch(/secret|owner@/);
+  });
+});

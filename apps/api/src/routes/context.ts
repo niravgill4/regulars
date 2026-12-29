@@ -16,7 +16,11 @@ export type AppDeps = {
   email: EmailSender;
   /** Where the web app runs. Sign-in links point here. */
   appUrl: string;
+  /** The only addresses that may sign in, lower case. Anyone may when there is no list. */
+  allowedEmails?: ReadonlySet<string> | null;
 };
+
+export const mayEnter = ({ allowedEmails }: AppDeps, email: string) => !allowedEmails || allowedEmails.has(email);
 
 export const SESSION_COOKIE = 'regulars_session';
 
@@ -27,10 +31,10 @@ declare module 'hono' {
   }
 }
 
-export function requireOwner({ db, now }: AppDeps, c: Context): Owner {
+export function requireOwner(deps: AppDeps, c: Context): Owner {
   const token = getCookie(c, SESSION_COOKIE);
-  const owner = token ? sessionOwner(db, token, now()) : undefined;
-  if (!owner) throw new HttpError(401, 'unauthorized', 'Sign in to continue.');
+  const owner = token ? sessionOwner(deps.db, token, deps.now()) : undefined;
+  if (!owner || !mayEnter(deps, owner.email)) throw new HttpError(401, 'unauthorized', 'Sign in to continue.');
   return owner;
 }
 

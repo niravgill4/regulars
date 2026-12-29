@@ -6,13 +6,14 @@ import { signInRequest, verifyRequest } from '@regulars/contracts';
 import { endSession, findOrCreateOwner, hashToken, newToken, SESSION_DAYS, startSession } from '../auth.ts';
 import { signInLinks } from '../db/schema.ts';
 import { HttpError, parse } from '../lib/errors.ts';
-import { body, SESSION_COOKIE, type AppDeps } from './context.ts';
+import { body, mayEnter, SESSION_COOKIE, type AppDeps } from './context.ts';
 
 const LINK_MINUTES = 15;
-// Stops one address being flooded. A hosted build also needs a limit per caller.
+// Stops one address being flooded. Limits per caller are the host's firewall's job.
 const LINKS_PER_WINDOW = 5;
 
-export function authRoutes({ db, now, email: sender, appUrl }: AppDeps) {
+export function authRoutes(deps: AppDeps) {
+  const { db, now, email: sender, appUrl } = deps;
   const cookie = { path: '/', httpOnly: true, sameSite: 'Lax', secure: appUrl.startsWith('https:') } as const;
 
   return new Hono()
@@ -22,6 +23,8 @@ export function authRoutes({ db, now, email: sender, appUrl }: AppDeps) {
     })
     .post('/link', async (c) => {
       const { email } = parse(signInRequest, await body(c));
+      // The same answer as for the owner, with nothing stored or sent.
+      if (!mayEnter(deps, email)) return c.json({ sent: true }, 202);
       const time = now();
       const stamp = time.toISOString();
       // Expired links are dropped, so what is left is what was sent within the window.
@@ -58,7 +61,7 @@ export function authRoutes({ db, now, email: sender, appUrl }: AppDeps) {
       const link = db.delete(signInLinks)
         .where(and(eq(signInLinks.token_hash, hashToken(token)), gt(signInLinks.expires_at, time.toISOString())))
         .returning().get();
-      if (!link) throw new HttpError(400, 'invalid_link', 'That sign-in link has expired or was already used. Ask for a new one.');
+      if (!link || !mayEnter(deps, link.email)) throw new HttpError(400, 'invalid_link', 'That sign-in link has expired or was already used. Ask for a new one.');
       db.delete(signInLinks).where(eq(signInLinks.email, link.email)).run();
       const owner = findOrCreateOwner(db, link.email, time);
       setCookie(c, SESSION_COOKIE, startSession(db, owner.id, time), { ...cookie, maxAge: SESSION_DAYS * 86_400 });
