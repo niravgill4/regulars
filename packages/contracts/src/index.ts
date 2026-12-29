@@ -1,0 +1,148 @@
+// The typed JSON contract between the web app and the API. Money is integer cents.
+// Dates are YYYY-MM-DD and times are HH:MM, both in the vendor's local timezone.
+import { z } from 'zod';
+
+export const LOCATION_TYPES = ['office', 'brewery', 'event', 'street', 'school', 'hospital', 'construction', 'other'] as const;
+export const PERMIT_STATUSES = ['yes', 'no', 'pending', 'unknown'] as const;
+export const WEATHER_CONDITIONS = ['clear', 'cloudy', 'rain', 'snow', 'storm', 'other'] as const;
+export const EVENT_FLAGS = ['none', 'nearby_event', 'holiday', 'school_break', 'other'] as const;
+export const CANCEL_REASONS = ['weather', 'permit', 'equipment', 'low_expected', 'other'] as const;
+export const SEGMENTS = ['loyal_local', 'route_follower', 'occasional', 'office_worker', 'event_goer', 'all_regulars'] as const;
+export const SCENARIO_STATUSES = ['draft', 'queued', 'running', 'done', 'failed'] as const;
+export const CALIBRATION_STATUSES = ['learning', 'ready', 'stale'] as const;
+
+const id = z.uuid();
+const name = z.string().trim().min(1).max(120);
+const longText = z.string().max(2000);
+const cents = z.number().int().min(0).max(100_000_000);
+export const localDate = z.iso.date();
+export const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time like 11:30.');
+
+const timezone = z.string().refine((tz) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Unknown timezone. Use a name like America/Chicago.');
+const currencies = new Set(Intl.supportedValuesOf('currency'));
+const currency = z.string().refine((c) => currencies.has(c), 'Unknown currency. Use a code like USD.');
+
+const vendorFields = {
+  name,
+  timezone,
+  currency,
+  default_menu_currency: currency.optional(),
+  commissary_address: z.string().trim().max(300).nullable().optional(),
+};
+export const vendorCreate = z.strictObject({ id, ...vendorFields });
+export const vendorPatch = z.strictObject(vendorFields).partial();
+
+const truckFields = {
+  name,
+  capacity_per_hour: z.number().int().positive().max(10_000).nullable().optional(),
+  active: z.boolean().optional(),
+};
+export const truckCreate = z.strictObject({ id, ...truckFields });
+export const truckPatch = z.strictObject(truckFields).partial();
+
+const locationFields = {
+  name,
+  address: z.string().trim().max(300).nullable().optional(),
+  /** True when the owner gave a general area instead of an exact address. */
+  area_only: z.boolean().optional(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  type: z.enum(LOCATION_TYPES),
+  permit_status: z.enum(PERMIT_STATUSES).optional(),
+  typical_start: localTime.nullable().optional(),
+  typical_end: localTime.nullable().optional(),
+  notes: longText.nullable().optional(),
+  active: z.boolean().optional(),
+};
+export const locationCreate = z.strictObject({ id, ...locationFields });
+export const locationPatch = z.strictObject(locationFields).partial();
+
+export const weatherInput = z.strictObject({
+  temp_c: z.number().min(-90).max(60).nullable().optional(),
+  precip_mm: z.number().min(0).max(2000).nullable().optional(),
+  wind_kph: z.number().min(0).max(500).nullable().optional(),
+  condition: z.enum(WEATHER_CONDITIONS).nullable().optional(),
+});
+
+const stopFields = {
+  truck_id: id,
+  location_id: id,
+  date: localDate,
+  /** Defaults to the location's typical hours. An end earlier than the start means past midnight. */
+  start_time: localTime.nullable().optional(),
+  end_time: localTime.nullable().optional(),
+  gross_sales_cents: cents.nullable().optional(),
+  transactions_count: z.number().int().min(0).max(100_000).nullable().optional(),
+  weather: weatherInput.optional(),
+  event_flag: z.enum(EVENT_FLAGS).optional(),
+  event_note: longText.nullable().optional(),
+  sold_out_at: localTime.nullable().optional(),
+  cancelled: z.boolean().optional(),
+  cancel_reason: z.enum(CANCEL_REASONS).nullable().optional(),
+  notes: longText.nullable().optional(),
+};
+export const stopCreate = z.strictObject({ id, ...stopFields });
+export const stopPatch = z.strictObject(stopFields).partial();
+
+export const stopListQuery = z.strictObject({
+  location_id: id.optional(),
+  truck_id: id.optional(),
+  from: localDate.optional(),
+  to: localDate.optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(200),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export type VendorCreate = z.input<typeof vendorCreate>;
+export type VendorPatch = z.input<typeof vendorPatch>;
+export type TruckCreate = z.input<typeof truckCreate>;
+export type TruckPatch = z.input<typeof truckPatch>;
+export type LocationCreate = z.input<typeof locationCreate>;
+export type LocationPatch = z.input<typeof locationPatch>;
+export type StopCreate = z.input<typeof stopCreate>;
+export type StopPatch = z.input<typeof stopPatch>;
+export type WeatherInput = z.input<typeof weatherInput>;
+
+type Stamps = { created_at: string; updated_at: string };
+export type Vendor = Stamps & {
+  id: string; name: string; timezone: string; currency: string;
+  default_menu_currency: string; commissary_address: string | null;
+};
+export type Truck = Stamps & { id: string; vendor_id: string; name: string; capacity_per_hour: number | null; active: boolean };
+export type Location = Stamps & {
+  id: string; vendor_id: string; name: string; address: string | null; area_only: boolean;
+  lat: number | null; lng: number | null; type: (typeof LOCATION_TYPES)[number];
+  permit_status: (typeof PERMIT_STATUSES)[number]; typical_start: string | null; typical_end: string | null;
+  notes: string | null; active: boolean;
+};
+export type Stop = Stamps & {
+  id: string; vendor_id: string; truck_id: string; location_id: string; date: string;
+  start_time: string | null; end_time: string | null;
+  /** Offset of the vendor's timezone at the start of the stop, like -05:00. */
+  utc_offset: string;
+  gross_sales_cents: number | null; transactions_count: number | null;
+  weather: {
+    temp_c: number | null; precip_mm: number | null; wind_kph: number | null;
+    condition: (typeof WEATHER_CONDITIONS)[number] | null;
+    source: 'auto' | 'manual' | null;
+  };
+  event_flag: (typeof EVENT_FLAGS)[number]; event_note: string | null; sold_out_at: string | null;
+  cancelled: boolean; cancel_reason: (typeof CANCEL_REASONS)[number] | null; notes: string | null;
+};
+export type StopList = { items: Stop[]; total: number };
+
+export type ApiError = {
+  error: {
+    code: 'invalid_request' | 'not_found' | 'id_conflict' | 'duplicate_stop' | 'in_use' | 'forbidden' | 'unsupported_media_type' | 'too_large' | 'internal';
+    message: string;
+    fields?: Record<string, string>;
+    existing_id?: string;
+  };
+};

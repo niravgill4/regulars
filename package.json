@@ -1,0 +1,28 @@
+{
+  "name": "regulars",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/contracts"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @regulars/api",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "npm run db:generate -w @regulars/api",
+    "db:check": "npm run db:check -w @regulars/api",
+    "seed": "npm run seed -w @regulars/api"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.8",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,46 @@
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { HttpError } from './lib/errors.ts';
+import type { AppDeps } from './routes/context.ts';
+import { placeRoutes } from './routes/places.ts';
+import { stopRoutes } from './routes/stops.ts';
+import { vendorRoutes } from './routes/vendors.ts';
+
+export type { AppDeps };
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function createApp(deps: AppDeps) {
+  const app = new Hono();
+  const fail = (error: HttpError) => Response.json(
+    { error: { code: error.code, message: error.message, ...error.extra } },
+    { status: error.status },
+  );
+
+  // There is no sign-in yet, so only this computer may call the API. See docs/DECISIONS.md.
+  app.use('*', async (c, next) => {
+    const host = (c.req.header('host') ?? '').replace(/:\d+$/, '');
+    if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, 'forbidden', 'This API only answers on this computer.');
+    const writes = c.req.method === 'POST' || c.req.method === 'PATCH' || c.req.method === 'PUT';
+    if (writes && !c.req.header('content-type')?.startsWith('application/json')) {
+      throw new HttpError(415, 'unsupported_media_type', 'Send the request as JSON.');
+    }
+    await next();
+  });
+  app.use('*', bodyLimit({ maxSize: 64 * 1024, onError: () => fail(new HttpError(413, 'too_large', 'That request is too big.')) }));
+
+  app.get('/health', (c) => c.json({ status: 'ok', service: 'regulars-api' }));
+  app.route('/api/vendors', vendorRoutes(deps));
+  app.route('/api/vendors/:vendorId/trucks', placeRoutes(deps, 'truck'));
+  app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
+  app.route('/api/vendors/:vendorId/stops', stopRoutes(deps));
+
+  app.notFound(() => fail(new HttpError(404, 'not_found', 'There is nothing at that address.')));
+  app.onError((error) => {
+    if (error instanceof HttpError) return fail(error);
+    // Only the error type: messages from the database can contain addresses or notes.
+    console.error('Unhandled error:', error.name, (error as { code?: string }).code ?? '');
+    return fail(new HttpError(500, 'internal', 'Something went wrong on our side. Please try again.'));
+  });
+  return app;
+}
