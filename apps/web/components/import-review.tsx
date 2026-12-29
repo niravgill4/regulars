@@ -171,7 +171,7 @@ const dayMonth = (date: string) => formatDate(date, { month: 'long', day: 'numer
 /** Opens a sheet. When it still needs an answer it says so in bold with a mark, not by color. */
 function Task({ title, text, todo = false, disabled, onOpen }: { title: string; text: string; todo?: boolean; disabled: boolean; onOpen: () => void }) {
   return (
-    <button type="button" disabled={disabled} onClick={onOpen} className="flex min-h-18 w-full items-center justify-between gap-4 py-3 text-left active:bg-wash">
+    <button type="button" disabled={disabled} onClick={onOpen} className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left hover:bg-wash">
       <span className="min-w-0">
         <span className="block font-bold">{title}</span>
         <span className={`flex gap-2 text-small ${todo ? 'font-bold' : 'text-ink-2'}`}>{todo && <CircleAlert aria-hidden size={20} strokeWidth={stroke} className="mt-px shrink-0" />}<span className="min-w-0 wrap-anywhere">{text}</span></span>
@@ -185,11 +185,11 @@ function Task({ title, text, todo = false, disabled, onOpen }: { title: string; 
 function Count({ label, note, count, children }: { label: string; note?: string; count: number; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const line = <><span className="min-w-0 flex-1">{label}{note && count > 0 && <span className="block text-small text-ink-2">{note}</span>}</span><span className="num text-lead font-bold">{formatCount(count)}</span></>;
-  const row = 'flex min-h-14 w-full items-center gap-3 py-2 text-left';
+  const row = 'flex min-h-11 w-full items-center gap-3 py-2 text-left';
   if (!count || !children) return <li className={`${row} pr-9`}>{line}</li>;
   return (
     <li>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${row} active:bg-wash`}>{line}<ChevronDown aria-hidden strokeWidth={stroke} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></button>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${row} hover:bg-wash`}>{line}<ChevronDown aria-hidden strokeWidth={stroke} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></button>
       {open && <div className="rise pb-4">{children}</div>}
     </li>
   );

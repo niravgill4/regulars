@@ -29,7 +29,7 @@ async function sendWaiting(store: Store): Promise<Failure | null> {
     const undoable = Math.max(0, ...changes.map((c) => (c.notBefore ?? 0) - Date.now()));
     if (undoable) { await wait(undoable + 50); continue; }
     if (changes.some((c) => c.kind !== 'stop' && c.method === 'create')) {
-      return { kind: 'refused', message: 'A new location or truck on this phone hasn’t been sent yet. Fix it first, then try again.' };
+      return { kind: 'refused', message: 'A new location or truck on this device hasn’t been sent yet. Fix it first, then try again.' };
     }
     return null;
   }

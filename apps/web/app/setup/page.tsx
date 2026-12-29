@@ -3,6 +3,7 @@ import { Check, ChevronRight, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { stroke } from '@regulars/design';
+import { Task } from '@/components/front';
 import { useLocationForm } from '@/components/location-form';
 import { LogSheet } from '@/components/log-sheet';
 import { useOnline, useRegulars, useStore } from '@/components/store-provider';
@@ -20,22 +21,20 @@ export default function Setup() {
   useEffect(() => { if (ready === true && step === null) setStep(!vendor ? 0 : !locations.length ? 1 : 2); }, [ready, step, vendor, locations.length]);
   const go = (next: number) => { setStep(next); window.scrollTo(0, 0); requestAnimationFrame(() => heading.current?.focus()); };
 
-  if (ready === 'failed') return <Frame><Notice title="This browser won’t let Regulars save anything.">Private browsing often turns storage off. Open Regulars in a normal window.</Notice></Frame>;
-  if (step === null) return <Frame><div role="status" aria-label="Loading setup"><h1 className="text-title">Setup</h1><Skeleton className="mt-8 h-20 w-full" /><Skeleton className="mt-6 h-20 w-full" /></div></Frame>;
+  if (ready === 'failed') return <Task><Notice title="This browser won’t let Regulars save anything.">Private browsing often turns storage off. Open Regulars in a normal window.</Notice></Task>;
+  if (step === null) return <Task><div role="status" aria-label="Loading setup"><h1 className="text-title">Setup</h1><Skeleton className="mt-8 h-20 w-full" /><Skeleton className="mt-6 h-20 w-full" /></div></Task>;
   return (
-    <Frame>
-      <ol className="mb-5 flex gap-2" aria-label={`Step ${step + 1} of 3`}>
-        {TITLES.map((title, i) => <li key={title} aria-current={i === step ? 'step' : undefined} className={`size-2.5 rounded-pill ${i === step ? 'bg-ink' : 'border border-ink-2'}`}><span className="sr-only">{title}</span></li>)}
+    <Task>
+      <ol className="mb-8 grid grid-cols-3 gap-2 text-small" aria-label={`Step ${step + 1} of 3`}>
+        {TITLES.map((title, i) => <li key={title} aria-current={i === step ? 'step' : undefined} className={`border-t-3 pt-2 ${i === step ? 'border-accent font-bold' : i < step ? 'border-ink text-ink-2' : 'border-line-2 text-ink-3'}`}>{title}</li>)}
       </ol>
       <h1 ref={heading} tabIndex={-1} className="text-title outline-none">{TITLES[step]}</h1>
       {step === 0 && <TruckStep onDone={() => go(1)} />}
       {step === 1 && <LocationStep onDone={() => go(2)} />}
       {step === 2 && <HistoryStep />}
-    </Frame>
+    </Task>
   );
 }
-
-const Frame = ({ children }: { children: React.ReactNode }) => <main className="mx-auto max-w-xl px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-16">{children}</main>;
 
 const CURRENCY_BY_ZONE: [RegExp, string][] = [
   [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns)/, 'CAD'], [/^America\/(Mexico_City|Tijuana|Monterrey|Cancun)/, 'MXN'],
@@ -115,21 +114,21 @@ function HistoryStep() {
   const { stops } = useRegulars();
   const [logging, setLogging] = useState<{ stopId?: string } | null>(null);
   const online = useOnline();
-  const option = 'flex min-h-20 w-full items-center justify-between gap-4 py-4 text-left';
+  const option = 'flex min-h-18 w-full items-center justify-between gap-4 px-3 py-3 text-left hover:bg-wash';
   return (
     <div className="mt-3">
       <p>Forecasts start once you have 20 stops over 8 weeks. Past stops count.</p>
       <div className="mt-6 divide-y divide-line border-y border-line">
-        <button type="button" className={`${option} active:bg-wash`} onClick={() => setLogging({})}>
-          <span><span className="block font-bold">{stops.length ? 'Log another past stop' : 'Log past stops'}</span><span className="block text-ink-2">{stops.length ? `${stops.length} logged so far${online ? '' : ', saved on this phone'}` : 'A few seconds each, from memory or a notebook'}</span></span>
+        <button type="button" className={option} onClick={() => setLogging({})}>
+          <span><span className="block font-bold">{stops.length ? 'Log another past stop' : 'Log past stops'}</span><span className="block text-ink-2">{stops.length ? `${stops.length} logged so far${online ? '' : ', saved on this device'}` : 'A few seconds each, from memory or a notebook'}</span></span>
           <ChevronRight aria-hidden strokeWidth={stroke} />
         </button>
-        <button type="button" className={`${option} active:bg-wash`} onClick={() => router.push('/import?from=setup')}>
+        <button type="button" className={option} onClick={() => router.push('/import?from=setup')}>
           <span><span className="block font-bold">Import a sales export</span><span className="block text-ink-2">From Square, Toast, Clover, SumUp or any CSV file</span></span>
           <ChevronRight aria-hidden strokeWidth={stroke} />
         </button>
-        <button type="button" className={`${option} active:bg-wash`} onClick={() => router.replace('/')}>
-          <span><span className="block font-bold">{stops.length ? 'Finish setup' : 'Start fresh'}</span><span className="block text-ink-2">{stops.length ? 'Go to your home screen' : 'Log from today on'}</span></span>
+        <button type="button" className={option} onClick={() => router.replace('/')}>
+          <span><span className="block font-bold">{stops.length ? 'Finish setup' : 'Start fresh'}</span><span className="block text-ink-2">{stops.length ? 'Go to your map' : 'Log from today on'}</span></span>
           <ChevronRight aria-hidden strokeWidth={stroke} />
         </button>
       </div>

@@ -16,7 +16,7 @@ export function StopLine({ stop, today, onOpen }: { stop: StopView; today: strin
   const Sky = SKY[stop.weather.condition ?? 'other'];
   const truck = trucks.length > 1 && trucks.find((t) => t.id === stop.truck_id)?.name;
   return (
-    <button type="button" onClick={onOpen} className="flex min-h-18 w-full items-start justify-between gap-4 bg-paper py-3 text-left active:bg-wash">
+    <button type="button" onClick={onOpen} className="flex min-h-18 w-full items-start justify-between gap-4 bg-paper py-3 text-left hover:bg-wash">
       <span className="min-w-0">
         <span className="block font-bold wrap-break-word">{locations.find((l) => l.id === stop.location_id)?.name ?? 'Unknown location'}</span>
         <span className="flex flex-wrap items-center gap-x-3 text-small text-ink-2">
@@ -25,7 +25,7 @@ export function StopLine({ stop, today, onOpen }: { stop: StopView; today: strin
           {weather && <span className="inline-flex items-center gap-1"><Sky aria-hidden size={18} strokeWidth={stroke} />{weather}</span>}
         </span>
         {stop.sync === 'waiting' && <span className="flex items-center gap-1 text-small text-ink-2"><Clock aria-hidden size={18} strokeWidth={stroke} />Waiting to sync</span>}
-        {stop.sync === 'problem' && <span className="flex items-center gap-1 text-small font-bold"><CircleAlert aria-hidden size={18} strokeWidth={stroke} />Couldn’t send. Tap to fix</span>}
+        {stop.sync === 'problem' && <span className="flex items-center gap-1 text-small font-bold"><CircleAlert aria-hidden size={18} strokeWidth={stroke} />Couldn’t send. Open to fix</span>}
       </span>
       <span className="shrink-0 text-right">
         {stop.cancelled ? <>

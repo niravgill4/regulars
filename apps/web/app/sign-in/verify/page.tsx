@@ -2,11 +2,12 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrivalSteps, useArrive } from '@/components/arrive';
+import { Front } from '@/components/front';
 import { useRegulars } from '@/components/store-provider';
 import { Button, buttonClass, FieldError } from '@/components/ui';
 import { auth } from '@/lib/auth';
 
-/** Where the emailed link lands. It waits for a tap, because mail scanners open links too. */
+/** Where the emailed link lands. It waits for a press, because mail scanners open links too. */
 export default function Verify() {
   const { ready } = useRegulars();
   const arrive = useArrive();
@@ -33,9 +34,7 @@ export default function Verify() {
 
   const step = arrive.arrival.step;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-10">
-      <p className="text-lead font-bold">Regulars</p>
-      <div className="mt-[14vh]">
+    <Front>
         {step !== 'idle' && step !== 'busy' ? <ArrivalSteps {...arrive} />
           : state === 'refused' ? (
             <>
@@ -50,7 +49,6 @@ export default function Verify() {
               <Button wide className="mt-6" disabled={ready !== true || !token || state === 'busy'} onClick={signIn}>{state === 'busy' ? 'Signing in…' : 'Sign in'}</Button>
             </>
           )}
-      </div>
-    </main>
+    </Front>
   );
 }

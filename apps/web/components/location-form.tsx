@@ -31,7 +31,7 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
     setLookupError(''); setPlaces([]); setLooking('address');
     const found = await findAddress(address);
     setLooking(null);
-    if (!found) setLookupError('Couldn’t reach the map. Check your signal and try again, or save without it.');
+    if (!found) setLookupError('Couldn’t reach the map. Check your connection and try again, or save without it.');
     else if (!found.length) setLookupError('No match. Try adding the city.');
     else setPlaces(found);
   }
@@ -72,7 +72,7 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
         </div>
       </fieldset>
       <div className="space-y-3">
-        <Field label={areaOnly ? 'Neighborhood or area (optional)' : 'Address (optional)'} hint="Used to fill in the weather. Finding an address sends it to OpenStreetMap.">
+        <Field label={areaOnly ? 'Neighborhood or area (optional)' : 'Address (optional)'} hint="Puts it on the map and fills in the weather. Finding an address sends it to OpenStreetMap.">
           {(p) => <input {...p} className="field" value={address} maxLength={300} autoComplete="off"
             onChange={(e) => { touch(setAddress)(e.target.value); setSpot(null); setPlaces([]); setLookupError(''); }} />}
         </Field>
@@ -87,7 +87,7 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
             <ul className="divide-y divide-line">
               {places.map((place) => (
                 <li key={`${place.lat},${place.lng}`}>
-                  <button type="button" className="min-h-12 w-full py-3 text-left active:bg-wash"
+                  <button type="button" className="min-h-12 w-full py-3 text-left hover:bg-wash"
                     onClick={() => { setSpot({ lat: place.lat, lng: place.lng }); if (!areaOnly) setAddress(place.label); setPlaces([]); }}>{place.label}</button>
                 </li>
               ))}
@@ -95,9 +95,9 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
             <p className="text-label text-ink-2">Addresses © OpenStreetMap contributors</p>
           </div>
         )}
-        {spot && <p role="status" className="text-small">Spot found. Weather will fill in for stops here.</p>}
+        {spot && <p role="status" className="text-small">Spot found. It’s on your map, and weather will fill in for stops here.</p>}
         <label className="flex min-h-12 items-start gap-3 py-2">
-          <input type="checkbox" className="mt-0.5 size-6 shrink-0 accent-ink" checked={areaOnly} onChange={(e) => touch(setAreaOnly)(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-ink" checked={areaOnly} onChange={(e) => touch(setAreaOnly)(e.target.checked)} />
           <span>Keep a general area only<span className="block text-small text-ink-2">For a home or private address. We save a point within about a kilometer.</span></span>
         </label>
       </div>
