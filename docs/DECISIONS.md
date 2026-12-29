@@ -60,7 +60,7 @@ Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
 Decided by the owner: a desktop web app first, in the look shown on 2026-12-29 (map, planner, analytics, new logo).
 
 Chosen while building it:
-- **Map:** MapLibre GL with OpenFreeMap's vector tiles. No key and no account. The style is our own (`apps/web/components/map/style.ts`). The browser asks `tiles.openfreemap.org` for the area on screen, so that server can see roughly where the owner works. To change provider, change the tile address; any OpenMapTiles server fits.
+- **Map:** MapLibre GL with OpenFreeMap's vector tiles. No key and no account. The style is our own (`apps/web/components/map/style.ts`). The browser asks `tiles.openfreemap.org` for the area on screen, so that server can see roughly where the owner works. To change provider, change the tile address; any OpenMapTiles server fits. The first view of a city downloads about 6 MB of map; the browser keeps it.
 - **Light only.** The approved look has no dark version, and a half-designed one is worse than none.
 - **A plan is never overwritten once it has run.** Changing it makes a new plan and keeps the old result.
 - **The model's test weeks** end on the weekday of the last logged stop, so they are not always Monday to Sunday. Analytics says so when they differ.

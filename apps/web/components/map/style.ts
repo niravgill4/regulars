@@ -1,10 +1,20 @@
 // How the street map looks. The streets, water, parks and building heights are OpenStreetMap data,
 // served free and without a key by OpenFreeMap (openfreemap.org), in the OpenMapTiles layout.
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, Map, StyleSpecification, VectorTileSource } from 'maplibre-gl';
 import { mapColors as c } from '@regulars/design';
 
 export const TILES = 'https://tiles.openfreemap.org/planet';
 export const FONT = ['Schibsted Grotesk Variable', 'sans-serif'];
+
+/**
+ * The tiles hold building heights only from zoom 14, and a week's route usually fits at 13. So the buildings
+ * have a source of their own, which asks for tiles one zoom closer than the streets. MapLibre has no style
+ * setting for that, so call this once the style is loaded.
+ */
+export function sharpenBuildings(m: Map) {
+  const houses = m.getSource<VectorTileSource>('houses');
+  if (houses) houses.tileSize = 256;
+}
 
 /** Widths that grow with the map, given at zoom 10, 14 and 18. */
 const grow = (a: number, b: number, d: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 10, a, 14, b, 18, d];
@@ -23,7 +33,7 @@ const words = (color: string) => ({ 'text-color': color, 'text-halo-color': 'rgb
 export const streetStyle = (): StyleSpecification => ({
   version: 8,
   light: { anchor: 'map', position: [1.3, 215, 40], color: '#ffffff', intensity: 0.26 },
-  sources: { streets: { type: 'vector', url: TILES } },
+  sources: { streets: { type: 'vector', url: TILES }, houses: { type: 'vector', url: TILES } },
   layers: [
     { id: 'ground', type: 'background', paint: { 'background-color': c.ground } },
     layer({ id: 'park', type: 'fill', 'source-layer': 'park', paint: { 'fill-color': c.park, 'fill-opacity': 0.55 } }),
@@ -46,7 +56,7 @@ export const streetStyle = (): StyleSpecification => ({
     }),
     layer({ id: 'water-name', type: 'symbol', 'source-layer': 'water_name', minzoom: 10, layout: { 'text-field': name, 'text-font': FONT, 'text-size': 12, 'text-max-width': 7 }, paint: words(c.labelWater) }),
     layer({
-      id: 'building', type: 'fill-extrusion', 'source-layer': 'building', minzoom: 13, filter: ['!=', ['get', 'hide_3d'], true],
+      id: 'building', type: 'fill-extrusion', source: 'houses', 'source-layer': 'building', minzoom: 13, filter: ['!=', ['get', 'hide_3d'], true],
       paint: {
         'fill-extrusion-color': c.building, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 13.4, 1],

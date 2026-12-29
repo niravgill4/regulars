@@ -4,7 +4,7 @@ import type { CustomLayerInterface, GeoJSONSource, Map as StreetMap } from 'mapl
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { mapColors } from '@regulars/design';
 import { between, bounds, collection, column, crowded, headingTo, metresPerPixel, truck, type Spot } from './shapes';
-import { streetStyle } from './style';
+import { sharpenBuildings, streetStyle } from './style';
 
 export type Place = Spot & { id: string; name: string };
 /** What stands at a place: how tall its column is, 0 to 1, and the label on top of it. */
@@ -85,6 +85,7 @@ export function CityMap({ ref, places, columns, selected = null, onPick, route =
         m = new gl.Map({ container: box.current, style: streetStyle(), center, zoom, attributionControl: false, maxPitch: 65, canvasContextAttributes: { antialias: true }, keyboard: false, renderWorldCopies: false });
       } catch { return setState('no-3d'); }
       map.current = m;
+      m.once('style.load', () => sharpenBuildings(m));
       // The labels over it do what the picture does, so the Tab key skips the picture.
       m.getCanvas().tabIndex = -1;
       m.on('error', (event) => { if ((event as { sourceId?: string }).sourceId === 'streets') setStreets(false); });

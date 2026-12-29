@@ -121,7 +121,7 @@ Backtest, seed 7, last 8 weeks held out:
 - The owner approved the look. It replaces the colors, type and layout of Part 7. The words, ranges and accessibility rules of the brief stay.
 - The first screen is now the map. Stops became Sales, and what-ifs became the Planner. The old addresses are gone.
 - The card estimate from PR 8 is shown in Analytics, beside the rough guess.
-- Not checked: the live OpenFreeMap server (blocked by the build machine's network). The map was tried with the same tile layout filled from OpenStreetMap data, and tests use made-up tiles.
+- Checked by eye against the live OpenFreeMap server, on the Map and the Planner. It showed that building heights come only with zoom 14 tiles, so the buildings now load those (`sharpenBuildings` in `style.ts`). Automated tests use made-up tiles.
 - Not checked: a real phone, Safari or Firefox. Browser tests run in Chromium at phone and desktop sizes.
 - Left out: a dark version, and copying a plan (changing a finished plan already makes a new one).
 - Results stored before this change have no likelihood curve until they are run again. The model refits once by itself.
