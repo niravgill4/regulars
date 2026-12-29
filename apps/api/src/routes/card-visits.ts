@@ -7,19 +7,19 @@ import { requireVendor, type AppDeps } from './context.ts';
 
 export function cardVisitRoutes({ db }: AppDeps) {
   return new Hono()
-    .get('/', (c) => {
-      const vendor = requireVendor(db, c);
+    .get('/', async (c) => {
+      const vendor = await requireVendor(db, c);
       const mine = eq(visits.vendor_id, vendor.id);
-      const total = db.select({
+      const [total] = await db.select({
         visits: count(), distinct: countDistinct(visits.customer_key), from: min(visits.timestamp), to: max(visits.timestamp),
-      }).from(visits).where(mine).get()!;
-      const sample = db.select({ timestamp: visits.timestamp, amount_cents: visits.amount_cents, customer_key: visits.customer_key })
-        .from(visits).where(mine).orderBy(desc(visits.timestamp), desc(visits.id)).limit(5).all();
-      return c.json<CardData>({ ...total, from: total.from?.slice(0, 10) ?? null, to: total.to?.slice(0, 10) ?? null, sample });
+      }).from(visits).where(mine);
+      const sample = await db.select({ timestamp: visits.timestamp, amount_cents: visits.amount_cents, customer_key: visits.customer_key })
+        .from(visits).where(mine).orderBy(desc(visits.timestamp), desc(visits.id)).limit(5);
+      return c.json<CardData>({ ...total!, from: total!.from?.slice(0, 10) ?? null, to: total!.to?.slice(0, 10) ?? null, sample });
     })
-    .delete('/', (c) => {
-      const vendor = requireVendor(db, c);
-      db.delete(visits).where(eq(visits.vendor_id, vendor.id)).run();
+    .delete('/', async (c) => {
+      const vendor = await requireVendor(db, c);
+      await db.delete(visits).where(eq(visits.vendor_id, vendor.id));
       return c.body(null, 204);
     });
 }

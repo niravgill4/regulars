@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, test, vi } from 'vitest';
 import { STOPS_TEMPLATE } from '@regulars/importers';
 import { FIXTURES, readFixture } from '../src/fixtures.ts';
@@ -9,7 +10,7 @@ import { seedVendor, setup } from './helpers.ts';
 const csv = (...lines: string[]) => lines.join('\n') + '\n';
 
 async function world(deps: Parameters<typeof setup>[0] = {}) {
-  const api = setup(deps);
+  const api = await setup(deps);
   const seeded = await seedVendor(api.call);
   const imports = `${seeded.base}/imports`;
   const preview = (body: Record<string, unknown>) => api.call('POST', `${imports}/preview`, body);
@@ -141,7 +142,7 @@ describe('importing the owner’s own log', () => {
   });
 
   test.each(FIXTURES)('the %s fixture imports twice with no duplicates', async (slug) => {
-    const api = setup();
+    const api = await setup();
     const { vendor, trucks, locations } = readFixture(slug);
     await api.call('POST', '/api/vendors', vendor);
     for (const truck of trucks) await api.call('POST', `/api/vendors/${vendor.id}/trucks`, truck);
@@ -199,9 +200,13 @@ describe('card codes', () => {
     expect(data).toMatchObject({ visits: 2, distinct: 1 });
     expect(data.sample[0]).toEqual({ timestamp: '2026-12-02T12:00:00-06:00', amount_cents: 800, customer_key: data.sample[1].customer_key });
     expect(data.sample[0].customer_key).toMatch(/^[0-9a-f]{64}$/);
-    // No digits or names anywhere in the database.
-    expect(t.db.$client.serialize().includes('9731')).toBe(false);
-    expect(t.db.$client.serialize().includes('Pat Sample')).toBe(false);
+    // No digits or names anywhere in the database. Ids and codes are long hex, so they are cut first.
+    const tables = await t.query("select tablename from pg_tables where schemaname = 'public'");
+    const everything = await Promise.all(tables.map((r) => t.query(`select * from ${r.tablename}`)));
+    const text = JSON.stringify(everything).replace(/[0-9a-f-]{32,}/g, '');
+    expect(tables.length).toBeGreaterThan(10);
+    expect(text).not.toContain('9731');
+    expect(text).not.toContain('Pat Sample');
   });
 
   test('can be switched on for a file already imported', async () => {
@@ -293,6 +298,18 @@ describe('who and what is accepted', () => {
     const refused = await t.preview({ content: 'Date,Amount\n' });
     expect(refused.status).toBe(400);
     expect(refused.body.error.fields).toEqual({ content: 'The file has no rows under its headings.' });
+  });
+
+  test('takes a gzipped file, and caps what it unpacks to', async () => {
+    const t = await world();
+    const send = async (body: string) => t.app.request(`http://localhost${t.base}/imports/preview`, {
+      method: 'POST',
+      headers: { host: 'localhost', cookie: await t.cookie(), 'content-type': 'application/json', 'content-encoding': 'gzip' },
+      body: gzipSync(body),
+    });
+    const ok = await send(JSON.stringify({ content: sales }));
+    expect([ok.status, ((await ok.json()) as any).rows.total]).toEqual([200, 3]);
+    expect((await send('x'.repeat(41 * 1024 * 1024))).status).toBe(413);
   });
 
   test('takes a large file, while other requests stay small', async () => {

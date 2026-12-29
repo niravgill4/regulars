@@ -1,17 +1,17 @@
 import type { NextConfig } from 'next';
 
-// The API answers on this computer only. The browser talks to the web app, which passes /api on,
-// so the sign-in cookie belongs to one origin.
+// The browser only ever talks to the web app's own address, so the sign-in cookie belongs to one origin.
+// On your own computer /api is passed on to the API process. On Vercel app/api serves it.
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:4000';
 
 export default {
   distDir: process.env.DIST_DIR ?? '.next',
-  transpilePackages: ['@regulars/contracts', '@regulars/design', '@regulars/importers'],
+  transpilePackages: ['@regulars/api', '@regulars/contracts', '@regulars/design', '@regulars/importers'],
   env: { BUILD_ID: String(Date.now()) },
   devIndicators: false,
   poweredByHeader: false,
-  // A sales file can be 15 million characters. Past 10 MB Next.js cuts a passed-on request short unless told otherwise,
-  // and it gives the API 30 seconds. The size matches the API's own limit in apps/api/src/app.ts.
+  // Locally a passed-on request is cut short past 10 MB and given 30 seconds. A sales file can need more of both.
+  // The size matches the API's own limit in apps/api/src/app.ts.
   experimental: { proxyClientMaxBodySize: '40mb', proxyTimeout: 180_000 },
-  rewrites: async () => [{ source: '/api/:path*', destination: `${api}/api/:path*` }],
+  rewrites: async () => (process.env.VERCEL ? [] : [{ source: '/api/:path*', destination: `${api}/api/:path*` }]),
 } satisfies NextConfig;

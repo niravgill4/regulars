@@ -11,7 +11,7 @@ import { Store } from '../lib/store.ts';
 const VENDOR = '11111111-1111-4111-8111-111111111111';
 const TRUCK = '22222222-2222-4222-8222-222222222222';
 let net: { mode: 'up' | 'down' | 'lose-reply' | 'signed-out' };
-let api: ReturnType<typeof setup>;
+let api: Awaited<ReturnType<typeof setup>>;
 let store: Store;
 let local: Local;
 let n = 0;
@@ -42,7 +42,7 @@ const log = (location_id: string, date: string, sales = 50000) =>
 
 beforeEach(async () => {
   net = { mode: 'up' };
-  api = setup();
+  api = await setup();
   ana = cookie = await api.signIn('ana@example.com');
   ben = await api.signIn('ben@example.com');
   local = new Local(`t${n++}`);

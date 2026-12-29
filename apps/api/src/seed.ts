@@ -13,21 +13,21 @@ import { SESSION_COOKIE, type AppDeps } from './routes/context.ts';
 export async function seed(deps: AppDeps, address: string) {
   const { email } = signInRequest.parse({ email: address });
   const { db, now } = deps;
-  const owner = findOrCreateOwner(db, email, now());
+  const owner = await findOrCreateOwner(db, email, now());
   // The synthetic vendors move to whoever seeds last. No real record has these ids.
-  db.update(vendors).set({ owner_id: owner.id })
-    .where(inArray(vendors.id, FIXTURES.map((slug) => readFixture(slug).vendor.id as string))).run();
-  const token = startSession(db, owner.id, now());
+  await db.update(vendors).set({ owner_id: owner.id })
+    .where(inArray(vendors.id, FIXTURES.map((slug) => readFixture(slug).vendor.id as string)));
+  const token = await startSession(db, owner.id, now());
   try {
     return { results: await loadFixtures(createApp(deps), { cookie: `${SESSION_COOKIE}=${token}` }) };
   } finally {
-    endSession(db, token);
+    await endSession(db, token);
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // Fixtures carry their own weather, so none is fetched.
-  const { results } = await seed({ ...localDeps(), weather: null }, process.env.SEED_EMAIL ?? 'demo@example.com');
+  const { results } = await seed({ ...(await localDeps()), weather: null }, process.env.SEED_EMAIL ?? 'demo@example.com');
   for (const r of results) console.log(`${r.slug}: ${r.created} added, ${r.unchanged} already there`);
   // The address is not printed: console output is not for personal data.
   console.log('Sign in with the SEED_EMAIL address (demo@example.com if unset) to see them.');

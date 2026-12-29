@@ -14,7 +14,7 @@ const fake = () => {
 describe('weather auto-fill', () => {
   it('summarises the service hours only, and sends rounded coordinates', async () => {
     const weather = fake();
-    const { call } = setup({ weather });
+    const { call } = await setup({ weather });
     const { base, stop } = await seedVendor(call);
     const res = await call('POST', `${base}/stops`, stop());
     expect(res.body.weather).toEqual({ temp_c: 12, precip_mm: 3, wind_kph: 22, condition: 'rain', source: 'auto' });
@@ -23,7 +23,7 @@ describe('weather auto-fill', () => {
 
   it('caches one day per place', async () => {
     const weather = fake();
-    const { call } = setup({ weather });
+    const { call } = await setup({ weather });
     const { base, stop } = await seedVendor(call);
     await call('POST', `${base}/stops`, stop());
     await call('POST', `${base}/stops`, stop({ start_time: '17:00', end_time: '20:00' }));
@@ -32,7 +32,7 @@ describe('weather auto-fill', () => {
 
   it("keeps the owner's own weather, including after a later edit", async () => {
     const weather = fake();
-    const { call } = setup({ weather });
+    const { call } = await setup({ weather });
     const { base, stop } = await seedVendor(call);
     const body = stop({ weather: { precip_mm: 0, condition: 'clear' } });
     expect((await call('POST', `${base}/stops`, body)).body.weather).toMatchObject({ condition: 'clear', source: 'manual' });
@@ -43,7 +43,7 @@ describe('weather auto-fill', () => {
 
   it('refreshes automatic weather when the stop moves to another day', async () => {
     const weather = fake();
-    const { call } = setup({ weather });
+    const { call } = await setup({ weather });
     const { base, stop } = await seedVendor(call);
     const body = stop();
     await call('POST', `${base}/stops`, body);
@@ -52,7 +52,7 @@ describe('weather auto-fill', () => {
   });
 
   it('still saves the stop when the weather service fails', async () => {
-    const { call } = setup({ weather: { fetchDay: async () => { throw new Error('offline'); } } });
+    const { call } = await setup({ weather: { fetchDay: async () => { throw new Error('offline'); } } });
     const { base, stop } = await seedVendor(call);
     const res = await call('POST', `${base}/stops`, stop());
     expect(res.status).toBe(201);
@@ -91,7 +91,7 @@ describe('Open-Meteo provider', () => {
 describe('a create resent while the first is still waiting for weather', () => {
   it('saves one stop and answers both', async () => {
     const slow: WeatherProvider = { fetchDay: () => new Promise((resolve) => setTimeout(() => resolve(day), 20)) };
-    const { call } = setup({ weather: slow });
+    const { call } = await setup({ weather: slow });
     const { base, stop } = await seedVendor(call);
     const body = stop();
     const answers = await Promise.all([call('POST', `${base}/stops`, body), call('POST', `${base}/stops`, body)]);

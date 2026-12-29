@@ -1,10 +1,11 @@
 // Reading a sales export or the owner's own log into stops. Preview and commit plan the same way,
 // so what the owner was shown is what gets stored.
 import { createHash, createHmac } from 'node:crypto';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { importRequest, type ImportPreview, type ImportProblem } from '@regulars/contracts';
 import { groupStops, readExport, UnreadableFile, type Reading, type StopGroup } from '@regulars/importers';
+import type { Db } from '../db/client.ts';
 import { locations, stops, trucks, vendors, visits } from '../db/schema.ts';
 import { HttpError, invalid, parse } from '../lib/errors.ts';
 import { hashCreate } from '../lib/records.ts';
@@ -20,6 +21,11 @@ type Row = typeof stops.$inferInsert;
 const SHOWN_PROBLEMS = 100;
 const SHOWN_ITEMS = 200;
 const WEATHER_AT_ONCE = 4;
+// Postgres takes at most 65,535 values in one statement.
+const ROWS_AT_ONCE = 500;
+
+const chunks = <T>(rows: T[]) =>
+  Array.from({ length: Math.ceil(rows.length / ROWS_AT_ONCE) }, (_, i) => rows.slice(i * ROWS_AT_ONCE, (i + 1) * ROWS_AT_ONCE));
 
 /** The same parts always give the same id, so a file sent again finds what it made. */
 function idFrom(...parts: string[]): string {
@@ -52,11 +58,11 @@ function hours(group: StopGroup, location: Location) {
 export function importRoutes(deps: AppDeps) {
   const { db, now } = deps;
 
-  async function plan(c: Context) {
-    const vendor = requireVendor(db, c);
-    const input = parse(importRequest, await body(c));
-    const places = db.select().from(locations).where(eq(locations.vendor_id, vendor.id)).all();
-    const fleet = db.select().from(trucks).where(eq(trucks.vendor_id, vendor.id)).all();
+  const request = async (c: Context) => ({ vendor: await requireVendor(db, c), input: parse(importRequest, await body(c)) });
+
+  async function plan(from: Db, vendor: Vendor, input: ReturnType<typeof importRequest.parse>) {
+    const places = await from.select().from(locations).where(eq(locations.vendor_id, vendor.id));
+    const fleet = await from.select().from(trucks).where(eq(trucks.vendor_id, vendor.id));
 
     const mine = new Set(places.map((l) => l.id));
     const fields: Record<string, string> = {};
@@ -81,13 +87,13 @@ export function importRoutes(deps: AppDeps) {
     const grouped = groupStops(reading, {
       locations: places, places: input.places as Record<string, string> | undefined, days: input.days as Record<string, string> | undefined,
     });
-    return { vendor, places, reading, grouped, save_cards: input.save_cards === true, ...sort(vendor, truck!.id, places, reading, grouped.groups) };
+    return { vendor, places, reading, grouped, save_cards: input.save_cards === true, ...(await sort(from, vendor, truck!.id, places, reading, grouped.groups)) };
   }
 
   /** Splits the stops in a file into new ones, ones already logged and ones that cannot be stored. */
-  function sort(vendor: Vendor, truckId: string, places: Location[], reading: Reading, groups: StopGroup[]) {
+  async function sort(from: Db, vendor: Vendor, truckId: string, places: Location[], reading: Reading, groups: StopGroup[]) {
     const where = new Map(places.map((l) => [l.id, l]));
-    const logged = db.select().from(stops).where(eq(stops.vendor_id, vendor.id)).all();
+    const logged = await from.select().from(stops).where(eq(stops.vendor_id, vendor.id));
     const ids = new Set(logged.map((s) => s.id));
     const at = new Map<string, typeof logged>();
     for (const s of logged.filter((s) => s.truck_id === truckId)) {
@@ -160,12 +166,12 @@ export function importRoutes(deps: AppDeps) {
       if (!group.cancelled) visit(group, id);
       show('new');
     }
-    const kept = new Set(db.select({ id: visits.id }).from(visits).where(eq(visits.vendor_id, vendor.id)).all().map((v) => v.id));
+    const kept = new Set((await from.select({ id: visits.id }).from(visits).where(eq(visits.vendor_id, vendor.id))).map((v) => v.id));
     const newVisits = cardRows.filter((v) => !kept.has(v.id));
     return { fresh, items, refused: problems, cardRows, newVisits };
   }
 
-  function preview(planned: Awaited<ReturnType<typeof plan>>): ImportPreview {
+  async function preview(planned: Awaited<ReturnType<typeof plan>>): Promise<ImportPreview> {
     const { places, reading, grouped, items, refused, cardRows, newVisits } = planned;
     const problems = [...reading.problems, ...grouped.problems, ...refused].sort((a, b) => a.row - b.row);
     const counts = new Map<string, ImportPreview['problem_counts'][number]>();
@@ -174,7 +180,7 @@ export function importRoutes(deps: AppDeps) {
       entry.count++;
       counts.set(`${kind} ${reason}`, entry);
     }
-    const suggest = suggester(planned.vendor.id, places);
+    const suggest = await suggester(planned.vendor.id, places);
     const tally = (status: Status) => items.filter((i) => i.status === status).length;
     const dates = items.map((i) => i.date).sort();
     const { format, kind, headers, columns, missing, date_order, date_order_ambiguous, sample, total } = reading;
@@ -200,12 +206,12 @@ export function importRoutes(deps: AppDeps) {
   }
 
   /** The only location, or the one the truck is most often at on that weekday. A guess for the owner to confirm. */
-  function suggester(vendorId: string, places: Location[]): (date: string) => string | null {
+  async function suggester(vendorId: string, places: Location[]): Promise<(date: string) => string | null> {
     const open = places.filter((l) => l.active);
     if (open.length === 1) return () => open[0]!.id;
     const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
     const tally = new Map<string, number>();
-    for (const s of db.select({ date: stops.date, location_id: stops.location_id }).from(stops).where(eq(stops.vendor_id, vendorId)).all()) {
+    for (const s of await db.select({ date: stops.date, location_id: stops.location_id }).from(stops).where(eq(stops.vendor_id, vendorId))) {
       if (!open.some((l) => l.id === s.location_id)) continue;
       const key = `${weekday(s.date)} ${s.location_id}`;
       tally.set(key, (tally.get(key) ?? 0) + 1);
@@ -217,7 +223,7 @@ export function importRoutes(deps: AppDeps) {
 
   /** Runs after the answer is sent: a year of stops would keep the owner waiting. A stop that fails stays blank. */
   async function fillWeather(vendor: Vendor, rows: Row[]) {
-    const where = new Map(db.select().from(locations).where(eq(locations.vendor_id, vendor.id)).all().map((l) => [l.id, l]));
+    const where = new Map((await db.select().from(locations).where(eq(locations.vendor_id, vendor.id))).map((l) => [l.id, l]));
     const queue = rows.filter((r) => !r.weather_source && !r.cancelled);
     await Promise.all(Array.from({ length: WEATHER_AT_ONCE }, async () => {
       for (let row = queue.shift(); row; row = queue.shift()) {
@@ -227,30 +233,42 @@ export function importRoutes(deps: AppDeps) {
           start: row.start_time ?? null, end: row.end_time ?? null,
         });
         // Only if nobody has given or changed anything in the meantime.
-        if (found) db.update(stops).set(found).where(and(eq(stops.id, row.id), isNull(stops.weather_source), eq(stops.date, row.date), eq(stops.location_id, row.location_id))).run();
+        if (found) await db.update(stops).set(found).where(and(eq(stops.id, row.id!), isNull(stops.weather_source), eq(stops.date, row.date), eq(stops.location_id, row.location_id)));
       }
     }));
   }
 
   return new Hono()
-    .post('/preview', async (c) => c.json(preview(await plan(c))))
+    .post('/preview', async (c) => {
+      const { vendor, input } = await request(c);
+      return c.json(await preview(await plan(db, vendor, input)));
+    })
     .post('/commit', async (c) => {
-      const planned = await plan(c);
-      const { vendor, reading, fresh, newVisits, save_cards } = planned;
-      if (reading.missing.length) {
-        throw invalid({ columns: `Choose the column for: ${reading.missing.join(', ')}.` });
-      }
-      const saving = save_cards ? newVisits : [];
-      db.transaction((tx) => {
-        for (const row of fresh) tx.insert(stops).values(row).run();
+      const { vendor, input } = await request(c);
+      // Planning and saving are one transaction, one commit at a time per vendor, so a retry or a
+      // double tap sees what the first one saved. It is all or nothing.
+      const done = await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${vendor.id}))`);
+        const planned = await plan(tx, vendor, input);
+        const { reading, fresh, newVisits, save_cards } = planned;
+        if (reading.missing.length) {
+          throw invalid({ columns: `Choose the column for: ${reading.missing.join(', ')}.` });
+        }
+        const saving = save_cards ? newVisits : [];
+        for (const rows of chunks(fresh)) await tx.insert(stops).values(rows);
         // Two orders in one file can carry the same id.
-        for (const row of saving) tx.insert(visits).values(row).onConflictDoNothing().run();
+        for (const rows of chunks(saving)) await tx.insert(visits).values(rows).onConflictDoNothing();
+        return { planned, saved: saving.length };
       });
+      const { fresh } = done.planned;
+      // The suggestions read the stops just saved, outside the finished transaction.
+      const answer = await preview(done.planned);
       if (deps.weather) {
-        void fillWeather(vendor, fresh).catch((error: unknown) => {
+        const filling = fillWeather(vendor, fresh).catch((error: unknown) => {
           console.warn('Weather for an import was not filled:', error instanceof Error ? error.name : 'unknown error');
         });
+        deps.background?.(filling);
       }
-      return c.json({ ...preview(planned), created: fresh.length, saved_visits: saving.length });
+      return c.json({ ...answer, created: fresh.length, saved_visits: done.saved });
     });
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { stroke } from '@regulars/design';
+import { ScenarioProvider } from '@/components/scenario-provider';
 import { SheetProvider } from '@/components/sheets';
 import { useRegulars } from '@/components/store-provider';
 import { SyncNotice } from '@/components/sync-notice';
@@ -24,15 +25,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (nobody) router.replace('/welcome'); }, [nobody, router]);
 
   return (
+    <ScenarioProvider>
     <SheetProvider>
       <div className="mx-auto max-w-5xl md:px-12">
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] md:static md:border-t-0 md:border-b">
           <ul className="grid grid-cols-4 md:flex md:gap-8">
             {TABS.map(({ href, label, icon: Icon }) => {
-              const here = path === href;
+              const here = href === '/' ? path === '/' : path.startsWith(href);
               return (
                 <li key={href}>
-                  <Link href={href} aria-current={here ? 'page' : undefined}
+                  <Link href={href} aria-current={path === href ? 'page' : here ? 'true' : undefined}
                     className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-label active:bg-wash md:flex-row md:gap-2 md:text-body ${here ? 'font-bold' : 'text-ink-2'}`}>
                     <Icon aria-hidden size={24} strokeWidth={stroke} />{label}
                   </Link>
@@ -50,5 +52,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </SheetProvider>
+    </ScenarioProvider>
   );
 }

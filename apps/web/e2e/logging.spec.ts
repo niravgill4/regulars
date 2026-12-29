@@ -71,7 +71,7 @@ test('log today, see it on home, edit it, and it survives a reload', async ({ pa
   await page.getByRole('dialog').getByLabel('Sales').fill('900');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('button', { name: /\$900/ })).toBeVisible();
-  await expect(page.getByText('Log 19 more stops to unlock forecasts.')).toBeVisible();
+  await expect(page.getByText('Log 19 more stops, over at least 7 more weeks, to unlock forecasts.')).toBeVisible();
 });
 
 test('a week of stops logged offline is kept through a reload and sent later', async ({ page, context }) => {

@@ -56,6 +56,9 @@ html:has([data-dock]) [data-toast] { bottom: calc(8.5rem + env(safe-area-inset-b
 @utility rise { animation: rise var(--dur) ease-out; }
 @utility skeleton { background: var(--range); border-radius: 6px; opacity: 0.6; }
 
+@utility spread { animation: spread 600ms ease-out; }
+
+@keyframes spread { from { transform: scaleX(0); } }
 @keyframes rise { from { opacity: 0; transform: translateY(var(--rise)); } }
 
 dialog.sheet { transition: opacity var(--dur) ease-out; }

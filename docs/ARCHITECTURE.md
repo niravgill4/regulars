@@ -1,7 +1,8 @@
 # Architecture
 
-    web app (Phase 2) -> API (apps/api) -> SQLite
-                              |-> forecast engine (Python, packages/forecast, JSON over stdin)
+    web app (Phase 2) -> API (apps/api) -> Postgres (Neon on the web, PGlite locally; see HOSTING.md)
+                              |-> job worker -> forecast engine (Python, packages/forecast, JSON in and out)
+                              |             `-> language model, for summaries only (optional)
                               |-> Open-Meteo (weather)
     MiroFish (vendor/mirofish): separate service, personas and summaries only, never numbers. Not wired in.
 

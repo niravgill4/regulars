@@ -1,19 +1,17 @@
+// The dependencies for running the API on your own computer. On the web, see hosted.ts.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openDatabase } from './db/client.ts';
-import { localEmailSender } from './email/sender.ts';
+import { serverDatabase } from './db/client.ts';
+import { localDatabase } from './db/local.ts';
+import { localEmailSender, resendEmailSender } from './email/sender.ts';
+import { localEngine } from './engine/run.ts';
+import { llmFromEnv } from './narrative/llm.ts';
+import { readSettings } from './settings.ts';
 import { openMeteo } from './weather/provider.ts';
 
-export function appOrigin(value = 'http://localhost:3000') {
-  const url = URL.parse(value);
-  // Without this check "localhost:3000" reads as a scheme, and every sign-in link fails later.
-  if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
-    throw new Error('APP_URL must be a web address like http://localhost:3000.');
-  }
-  return url.origin;
-}
+export { appOrigin, readSettings } from './settings.ts';
 
 /** Made once and kept beside the database. Losing it only stops new card codes matching old ones. */
 export function cardKey(folder: string): string {
@@ -29,15 +27,20 @@ export function cardKey(folder: string): string {
   return key;
 }
 
-export function localDeps() {
-  const path = process.env.DATABASE_PATH ?? fileURLToPath(new URL('../data/regulars.db', import.meta.url));
+export async function localDeps() {
+  const { appUrl, allowedEmails, resend, cardKey: fixedKey } = readSettings(process.env);
+  const url = process.env.DATABASE_URL;
+  const path = process.env.DATABASE_PATH ?? fileURLToPath(new URL('../data/postgres', import.meta.url));
   return {
-    db: openDatabase(path),
-    cardKey: process.env.CARD_KEY ?? cardKey(dirname(path)),
+    db: url ? serverDatabase(url).db : await localDatabase(path),
+    cardKey: fixedKey ?? cardKey(dirname(path)),
     weather: process.env.WEATHER_PROVIDER === 'none' ? null : openMeteo(),
     now: () => new Date(),
-    // The only sender so far. No email provider has been chosen.
-    email: localEmailSender(fileURLToPath(new URL('../data/outbox', import.meta.url))),
-    appUrl: appOrigin(process.env.APP_URL),
+    // With no key, nothing is sent: the link is saved and printed on this computer.
+    email: resend ? resendEmailSender(resend) : localEmailSender(fileURLToPath(new URL('../data/outbox', import.meta.url))),
+    appUrl,
+    allowedEmails,
+    engine: localEngine(),
+    llm: llmFromEnv(process.env),
   };
 }
