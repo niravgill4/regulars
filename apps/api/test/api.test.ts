@@ -4,7 +4,7 @@ import { seedVendor, setup } from './helpers.ts';
 
 describe('vendors, trucks and locations', () => {
   it('creates, reads, updates and lists a vendor', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const vendor = { id: randomUUID(), name: 'Test Tacos', timezone: 'America/Chicago', currency: 'USD' };
     const created = await call('POST', '/api/vendors', vendor);
     expect(created.status).toBe(201);
@@ -16,7 +16,7 @@ describe('vendors, trucks and locations', () => {
   });
 
   it('treats a repeated create as the same record, even after an edit', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { vendor } = await seedVendor(call);
     await call('PATCH', `/api/vendors/${vendor.id}`, { name: 'Renamed' });
     const replay = await call('POST', '/api/vendors', vendor);
@@ -29,7 +29,7 @@ describe('vendors, trucks and locations', () => {
   });
 
   it('rejects bad input with a plain message per field', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const res = await call('POST', '/api/vendors', { id: randomUUID(), name: ' ', timezone: 'Mars/Base', currency: 'XX', extra: 1 });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('invalid_request');
@@ -37,7 +37,7 @@ describe('vendors, trucks and locations', () => {
   });
 
   it('keeps the same location id when its name and address change', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, location } = await seedVendor(call);
     const res = await call('PATCH', `${base}/locations/${location.id}`, { name: 'North lot', address: '1 New St' });
     expect(res.body).toMatchObject({ id: location.id, name: 'North lot', type: 'office', permit_status: 'unknown' });
@@ -45,14 +45,14 @@ describe('vendors, trucks and locations', () => {
   });
 
   it('needs both coordinates or neither', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, location } = await seedVendor(call);
     const res = await call('PATCH', `${base}/locations/${location.id}`, { lat: null });
     expect(res.status).toBe(400);
   });
 
   it('does not delete a location or truck that has stops, but can archive it', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, location, truck, stop } = await seedVendor(call);
     await call('POST', `${base}/stops`, stop());
     for (const path of [`${base}/locations/${location.id}`, `${base}/trucks/${truck.id}`]) {
@@ -64,7 +64,7 @@ describe('vendors, trucks and locations', () => {
   });
 
   it("never exposes one vendor's records through another vendor", async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const a = await seedVendor(call);
     const b = await seedVendor(call);
     const stop = a.stop();
@@ -76,28 +76,27 @@ describe('vendors, trucks and locations', () => {
   });
 
   it('deletes a vendor and everything under it', async () => {
-    const { call, db } = setup();
+    const { call, query } = await setup();
     const { base, stop } = await seedVendor(call);
     await call('POST', `${base}/stops`, stop());
-    const v = db.$client.prepare('select id from vendors').pluck().get() as string;
-    db.$client.exec(`
-      insert into calibration_records (id,vendor_id,run_at,seed,holdout_weeks,data_stops_used,data_locations_used,status)
-        values ('c','${v}','2026-12-01',1,8,0,0,'learning');
-      insert into scenarios (id,vendor_id,name,base_period_from,base_period_to,changes,created_at)
-        values ('s','${v}','x','2026-01-01','2026-02-01','[]','2026-12-01');
-      insert into results (id,scenario_id,calibration_snapshot_id,seed,draws,input_snapshot,baseline_forecast,scenario_forecast,delta,by_segment,by_location,assumptions,created_at)
-        values ('r','s','c',1,500,'{}','{}','{}','{}','{}','{}','[]','2026-12-01');
-      update scenarios set result_id='r' where id='s';`);
+    const v = (await query('select id from vendors'))[0]!.id;
+    await query(`insert into calibration_records (id,vendor_id,run_at,seed,holdout_weeks,data_stops_used,data_locations_used,status)
+      values ('c','${v}','2026-12-01',1,8,0,0,'learning')`);
+    await query(`insert into scenarios (id,vendor_id,name,base_period_from,base_period_to,changes,created_at)
+      values ('s','${v}','x','2026-01-01','2026-02-01','[]','2026-12-01')`);
+    await query(`insert into results (id,scenario_id,calibration_snapshot_id,seed,draws,input_snapshot,baseline_forecast,scenario_forecast,delta,by_segment,by_location,assumptions,created_at)
+      values ('r','s','c',1,500,'{}','{}','{}','{}','{}','{}','[]','2026-12-01')`);
+    await query("update scenarios set result_id='r' where id='s'");
     expect((await call('DELETE', base)).status).toBe(204);
     for (const table of ['vendors', 'trucks', 'locations', 'stops', 'calibration_records', 'scenarios', 'results']) {
-      expect(db.$client.prepare(`select count(*) from ${table}`).pluck().get(), table).toBe(0);
+      expect(await query(`select * from ${table}`), table).toEqual([]);
     }
   });
 });
 
 describe('stops', () => {
   it('logs a stop with typical hours, the local offset and empty defaults', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const res = await call('POST', `${base}/stops`, stop());
     expect(res.status).toBe(201);
@@ -108,13 +107,13 @@ describe('stops', () => {
   });
 
   it('uses the summer offset in summer', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     expect((await call('POST', `${base}/stops`, stop({ date: '2026-07-06' }))).body.utc_offset).toBe('-05:00');
   });
 
   it('adds nothing when the same create is sent twice', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const body = stop();
     expect((await call('POST', `${base}/stops`, body)).status).toBe(201);
@@ -123,7 +122,7 @@ describe('stops', () => {
   });
 
   it('refuses a second stop for the same truck, place, day and start', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const first = stop();
     await call('POST', `${base}/stops`, first);
@@ -133,7 +132,7 @@ describe('stops', () => {
   });
 
   it('also refuses duplicates when there is no start time', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call, { typical_start: null, typical_end: null });
     await call('POST', `${base}/stops`, stop());
     expect((await call('POST', `${base}/stops`, stop())).body.error.code).toBe('duplicate_stop');
@@ -147,7 +146,7 @@ describe('stops', () => {
     ['a cancel reason is given for a stop that ran', { cancel_reason: 'weather' }, 'cancel_reason'],
     ['a cancelled stop has sales', { cancelled: true }, 'gross_sales_cents'],
   ])('rejects a stop when %s', async (_why, over, field) => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const res = await call('POST', `${base}/stops`, stop(over));
     expect(res.status).toBe(400);
@@ -155,7 +154,7 @@ describe('stops', () => {
   });
 
   it('logs a cancelled stop without sales, and sales without an order count', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const cancelled = stop({ cancelled: true, cancel_reason: 'weather', gross_sales_cents: undefined, transactions_count: undefined });
     expect((await call('POST', `${base}/stops`, cancelled)).body).toMatchObject({ cancelled: true, gross_sales_cents: null });
@@ -164,7 +163,7 @@ describe('stops', () => {
   });
 
   it('checks the whole stop after a partial edit', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const body = stop();
     await call('POST', `${base}/stops`, body);
@@ -174,7 +173,7 @@ describe('stops', () => {
   });
 
   it('lists newest first and filters by place and date', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop, location } = await seedVendor(call);
     for (const date of ['2026-11-02', '2026-12-07', '2026-12-14']) await call('POST', `${base}/stops`, stop({ date }));
     const all = await call('GET', `${base}/stops?limit=2`);
@@ -186,7 +185,7 @@ describe('stops', () => {
   });
 
   it('can delete twice and bring a stop back with the same create (undo)', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     const { base, stop } = await seedVendor(call);
     const body = stop();
     await call('POST', `${base}/stops`, body);
@@ -198,17 +197,17 @@ describe('stops', () => {
 
 describe('local-only safeguards', () => {
   it('refuses requests addressed to another host name', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     expect((await call('GET', '/api/vendors', undefined, { host: 'attacker.example' })).status).toBe(403);
   });
 
   it('refuses writes that are not JSON, so other web pages cannot post forms', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     expect((await call('POST', '/api/vendors', 'name=x', { 'content-type': 'text/plain' })).status).toBe(415);
   });
 
   it('answers broken JSON and unknown routes in the same error shape', async () => {
-    const { call } = setup();
+    const { call } = await setup();
     expect((await call('POST', '/api/vendors', '{')).body.error.code).toBe('invalid_request');
     expect((await call('GET', '/api/nothing')).body.error.code).toBe('not_found');
   });

@@ -43,16 +43,16 @@ export async function lookupWeather({ db, weather, now }: AppDeps, query: Query)
   if (!weather || query.lat === null || query.lng === null) return null;
   const key = { lat: round(query.lat), lng: round(query.lng), date: query.date, timezone: query.timezone };
   try {
-    const cached = db.select().from(weatherCache).where(and(
+    const [cached] = await db.select().from(weatherCache).where(and(
       eq(weatherCache.lat, key.lat), eq(weatherCache.lng, key.lng),
       eq(weatherCache.date, key.date), eq(weatherCache.timezone, key.timezone),
-    )).get();
+    ));
     let hours = cached?.hours as WeatherHour[] | undefined;
     if (!hours) {
       hours = await weather.fetchDay(key);
       // Today's later hours are still a forecast, so only finished days are kept.
       if (Date.parse(`${key.date}T00:00:00Z`) < now().getTime() - 2 * 86_400_000) {
-        db.insert(weatherCache).values({ ...key, hours, fetched_at: now().toISOString() }).onConflictDoNothing().run();
+        await db.insert(weatherCache).values({ ...key, hours, fetched_at: now().toISOString() }).onConflictDoNothing();
       }
     }
     return summarise(hours, query.start, query.end);

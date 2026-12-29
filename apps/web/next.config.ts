@@ -1,14 +1,14 @@
 import type { NextConfig } from 'next';
 
-// The API answers on this computer only. The browser talks to the web app, which passes /api on,
-// so the sign-in cookie belongs to one origin.
+// The browser only ever talks to the web app's own address, so the sign-in cookie belongs to one origin.
+// On your own computer /api is passed on to the API process. On Vercel app/api serves it.
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:4000';
 
 export default {
   distDir: process.env.DIST_DIR ?? '.next',
-  transpilePackages: ['@regulars/contracts', '@regulars/design'],
+  transpilePackages: ['@regulars/api', '@regulars/contracts', '@regulars/design'],
   env: { BUILD_ID: String(Date.now()) },
   devIndicators: false,
   poweredByHeader: false,
-  rewrites: async () => [{ source: '/api/:path*', destination: `${api}/api/:path*` }],
+  rewrites: async () => (process.env.VERCEL ? [] : [{ source: '/api/:path*', destination: `${api}/api/:path*` }]),
 } satisfies NextConfig;

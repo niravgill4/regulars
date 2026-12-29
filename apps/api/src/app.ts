@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { LOCAL_HOSTS } from './config.ts';
+import { LOCAL_HOSTS } from './settings.ts';
 import { HttpError } from './lib/errors.ts';
 import { authRoutes } from './routes/auth.ts';
 import { requireOwner, type AppDeps } from './routes/context.ts';
@@ -35,7 +35,7 @@ export function createApp(deps: AppDeps) {
   app.use('*', bodyLimit({ maxSize: 64 * 1024, onError: () => fail(new HttpError(413, 'too_large', 'That request is too big.')) }));
 
   app.use('/api/*', async (c, next) => {
-    if (!OPEN_ROUTES.has(c.req.path)) c.set('owner', requireOwner(deps, c));
+    if (!OPEN_ROUTES.has(c.req.path)) c.set('owner', await requireOwner(deps, c));
     await next();
   });
 

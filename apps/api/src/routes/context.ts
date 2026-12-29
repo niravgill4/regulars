@@ -31,9 +31,9 @@ declare module 'hono' {
   }
 }
 
-export function requireOwner(deps: AppDeps, c: Context): Owner {
+export async function requireOwner(deps: AppDeps, c: Context): Promise<Owner> {
   const token = getCookie(c, SESSION_COOKIE);
-  const owner = token ? sessionOwner(deps.db, token, deps.now()) : undefined;
+  const owner = token ? await sessionOwner(deps.db, token, deps.now()) : undefined;
   if (!owner || !mayEnter(deps, owner.email)) throw new HttpError(401, 'unauthorized', 'Sign in to continue.');
   return owner;
 }
@@ -47,9 +47,9 @@ export async function body(c: Context): Promise<unknown> {
 }
 
 /** The one place a request is tied to a vendor. Another owner's vendor looks the same as a missing one. */
-export function requireVendor(db: Db, c: Context) {
-  const vendor = db.select().from(vendors)
-    .where(and(eq(vendors.id, c.req.param('vendorId') ?? ''), eq(vendors.owner_id, c.get('owner').id))).get();
+export async function requireVendor(db: Db, c: Context) {
+  const [vendor] = await db.select().from(vendors)
+    .where(and(eq(vendors.id, c.req.param('vendorId') ?? ''), eq(vendors.owner_id, c.get('owner').id)));
   if (!vendor) throw notFound('vendor');
   return vendor;
 }

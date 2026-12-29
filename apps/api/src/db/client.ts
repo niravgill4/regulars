@@ -1,22 +1,15 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+// Postgres everywhere: a server on the web (Neon), PGlite on your own computer (local.ts).
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { Pool } from 'pg';
 import * as schema from './schema.ts';
 
-const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-/** Opens the database, applying any migrations that have not run yet. */
-export function openDatabase(path: string) {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-  const sqlite = new Database(path);
-  sqlite.pragma('journal_mode = WAL');
-  sqlite.pragma('foreign_keys = ON');
-  const db = drizzle(sqlite, { schema });
-  migrate(db, { migrationsFolder });
-  return db;
+/** A server's tables are made by `db:migrate`, not here: many copies of the app start at once. */
+export function serverDatabase(url: string) {
+  const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 5_000, connectionTimeoutMillis: 10_000 });
+  // Without a listener, a connection the server drops while idle stops the process.
+  pool.on('error', (error) => console.warn('Database connection lost:', error.name));
+  return { db: drizzle(pool, { schema }) as Db, pool };
 }
-
-export type Db = ReturnType<typeof openDatabase>;

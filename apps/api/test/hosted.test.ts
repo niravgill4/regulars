@@ -13,15 +13,15 @@ describe('who may sign in', () => {
   const only = () => setup({ allowedEmails: new Set([ME]) });
 
   it('gives a stranger the same answer, but sends and stores nothing', async () => {
-    const { send, db, outbox } = only();
+    const { send, query, outbox } = await only();
     const res = await send('POST', '/api/auth/link', { email: STRANGER });
     expect([res.status, res.body]).toEqual([202, { sent: true }]);
     expect(outbox).toHaveLength(0);
-    expect(db.$client.prepare('select * from sign_in_links').all()).toEqual([]);
+    expect(await query('select * from sign_in_links')).toEqual([]);
   });
 
   it('lets the owner in, however the address is typed', async () => {
-    const { send, signIn, outbox } = only();
+    const { send, signIn, outbox } = await only();
     await signIn(' Owner@Example.com ');
     expect(outbox).toHaveLength(1);
     expect((await send('GET', '/api/auth/session')).status).toBe(401);
@@ -29,7 +29,7 @@ describe('who may sign in', () => {
 
   it('refuses a link and a session for an address that was removed from the list', async () => {
     const allowedEmails = new Set([ME]);
-    const { send, signIn, outbox } = setup({ allowedEmails });
+    const { send, signIn, outbox } = await setup({ allowedEmails });
     const cookie = await signIn(ME);
     await send('POST', '/api/auth/link', { email: ME });
     allowedEmails.delete(ME);
@@ -40,7 +40,7 @@ describe('who may sign in', () => {
 
 describe('which host names answer', () => {
   it('answers on the web address as well as this computer, and nowhere else', async () => {
-    const { send } = setup({ appUrl: 'https://regulars.example' });
+    const { send } = await setup({ appUrl: 'https://regulars.example' });
     expect((await send('GET', '/health', undefined, { host: 'regulars.example' })).status).toBe(200);
     expect((await send('GET', '/health')).status).toBe(200);
     expect((await send('GET', '/health', undefined, { host: 'evil.example' })).status).toBe(403);

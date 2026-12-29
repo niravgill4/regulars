@@ -1,6 +1,6 @@
 # API
 
-JSON over http://127.0.0.1:4000. Types: `packages/contracts/src/index.ts`.
+JSON over http://127.0.0.1:4000 locally, and under `/api` at the web app's own address when hosted (`HOSTING.md`). Types: `packages/contracts/src/index.ts`.
 
 Every `/api` route needs a signed-in owner, apart from the three marked open below. Without a session the answer is 401 `unauthorized`.
 

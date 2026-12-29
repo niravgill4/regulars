@@ -6,7 +6,7 @@ const weeks = (dates: string[]) => (Date.parse(dates.at(-1)!) - Date.parse(dates
 
 describe('synthetic vendors', () => {
   it('load through the API, and loading again adds nothing', async () => {
-    const { app, call, cookie } = setup();
+    const { app, call, cookie } = await setup();
     const headers = { cookie: await cookie() };
     const first = await loadFixtures(app, headers);
     const again = await loadFixtures(app, headers);

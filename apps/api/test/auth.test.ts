@@ -16,7 +16,7 @@ const DAY = 24 * 60 * MINUTE;
 
 describe('asking for a sign-in link', () => {
   it('emails a link to the web app, and answers the same for a new or known address', async () => {
-    const { send, signIn, outbox } = setup();
+    const { send, signIn, outbox } = await setup();
     const fresh = await send('POST', '/api/auth/link', { email: EMAIL });
     await signIn(EMAIL);
     const known = await send('POST', '/api/auth/link', { email: EMAIL });
@@ -27,15 +27,15 @@ describe('asking for a sign-in link', () => {
   });
 
   it('keeps only a hash of the link token', async () => {
-    const { send, db, outbox } = setup();
+    const { send, query, outbox } = await setup();
     await send('POST', '/api/auth/link', { email: EMAIL });
-    const rows = JSON.stringify(db.$client.prepare('select * from sign_in_links').all());
+    const rows = JSON.stringify(await query('select * from sign_in_links'));
     expect(rows).toContain(EMAIL);
     expect(rows).not.toContain(tokenIn(outbox[0]!));
   });
 
   it('rejects something that is not an email address', async () => {
-    const { send, outbox } = setup();
+    const { send, outbox } = await setup();
     for (const body of [{ email: 'sam' }, {}, { email: `${'a'.repeat(250)}@example.com` }]) {
       const res = await send('POST', '/api/auth/link', body);
       expect(res.status).toBe(400);
@@ -45,7 +45,7 @@ describe('asking for a sign-in link', () => {
   });
 
   it('sends at most five links to one address in 15 minutes', async () => {
-    const { send, clock, outbox } = setup();
+    const { send, clock, outbox } = await setup();
     const ask = (email: string) => send('POST', '/api/auth/link', { email });
     for (let i = 0; i < 5; i++) expect((await ask(EMAIL)).status).toBe(202);
     const sixth = await ask(' SAM@example.com ');
@@ -59,24 +59,24 @@ describe('asking for a sign-in link', () => {
 
   it('says so when the email cannot be sent, and does not count the attempt', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { send, db } = setup({ email: { send: async () => { throw new Error(`no route to ${EMAIL}`); } } });
+    const { send, query } = await setup({ email: { send: async () => { throw new Error(`no route to ${EMAIL}`); } } });
     const res = await send('POST', '/api/auth/link', { email: EMAIL });
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('email_failed');
-    expect(db.$client.prepare('select count(*) from sign_in_links').pluck().get()).toBe(0);
+    expect(await query('select * from sign_in_links')).toEqual([]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(EMAIL);
     log.mockRestore();
   });
 });
 
 describe('opening the link', () => {
-  const linkFor = async (app: ReturnType<typeof setup>, email = EMAIL) => {
+  const linkFor = async (app: Awaited<ReturnType<typeof setup>>, email = EMAIL) => {
     await app.send('POST', '/api/auth/link', { email });
     return tokenIn(app.outbox.at(-1)!);
   };
 
   it('signs the owner in with a cookie that scripts cannot read', async () => {
-    const app = setup();
+    const app = await setup();
     const res = await app.send('POST', '/api/auth/verify', { token: await linkFor(app) });
     expect(res.status).toBe(200);
     expect(res.body.owner).toEqual({ id: expect.any(String), email: EMAIL });
@@ -89,18 +89,18 @@ describe('opening the link', () => {
     expect(cookie).not.toContain('Secure');
     const session = await app.send('GET', '/api/auth/session', undefined, { cookie: cookie.split(';')[0]! });
     expect(session.body).toEqual(res.body);
-    const stored = JSON.stringify(app.db.$client.prepare('select * from sessions').all());
+    const stored = JSON.stringify(await app.query('select * from sessions'));
     expect(stored).not.toContain(cookie.split(';')[0]!.split('=')[1]!);
   });
 
   it('marks the cookie Secure when the web app is served over https', async () => {
-    const app = setup({ appUrl: 'https://regulars.example' });
+    const app = await setup({ appUrl: 'https://regulars.example' });
     const res = await app.send('POST', '/api/auth/verify', { token: await linkFor(app) });
     expect(res.headers.get('set-cookie')).toContain('Secure');
   });
 
   it('works once', async () => {
-    const app = setup();
+    const app = await setup();
     const token = await linkFor(app);
     expect((await app.send('POST', '/api/auth/verify', { token })).status).toBe(200);
     const again = await app.send('POST', '/api/auth/verify', { token });
@@ -110,7 +110,7 @@ describe('opening the link', () => {
   });
 
   it('cancels the other links sent to the same address', async () => {
-    const app = setup();
+    const app = await setup();
     const first = await linkFor(app);
     const second = await linkFor(app);
     await app.send('POST', '/api/auth/verify', { token: second });
@@ -118,7 +118,7 @@ describe('opening the link', () => {
   });
 
   it('stops working after 15 minutes', async () => {
-    const app = setup();
+    const app = await setup();
     const early = await linkFor(app, 'early@example.com');
     const late = await linkFor(app);
     app.clock.now = later(15 * MINUTE - 1000, app.clock.now);
@@ -128,24 +128,24 @@ describe('opening the link', () => {
   });
 
   it('refuses a made-up token', async () => {
-    const { send } = setup();
+    const { send } = await setup();
     expect((await send('POST', '/api/auth/verify', { token: 'nope' })).body.error.code).toBe('invalid_link');
     expect((await send('POST', '/api/auth/verify', {})).status).toBe(400);
   });
 
   it('gives one account per email address', async () => {
-    const { send, signIn, db } = setup();
+    const { send, signIn, query } = await setup();
     const a = await signIn(EMAIL);
     const b = await signIn('Sam@Example.com');
     const who = async (cookie: string) => (await send('GET', '/api/auth/session', undefined, { cookie })).body.owner.id;
     expect(await who(a)).toBe(await who(b));
-    expect(db.$client.prepare('select count(*) from owners').pluck().get()).toBe(1);
+    expect(await query('select * from owners')).toHaveLength(1);
   });
 });
 
 describe('sessions', () => {
   it('end after 90 days', async () => {
-    const { send, signIn, clock } = setup();
+    const { send, signIn, clock } = await setup();
     const cookie = await signIn(EMAIL);
     clock.now = later(90 * DAY - 1000, clock.now);
     expect((await send('GET', '/api/auth/session', undefined, { cookie })).status).toBe(200);
@@ -154,7 +154,7 @@ describe('sessions', () => {
   });
 
   it('end on sign out, without ending the owner’s other devices', async () => {
-    const { send, signIn } = setup();
+    const { send, signIn } = await setup();
     const phone = await signIn(EMAIL);
     const laptop = await signIn(EMAIL);
     const out = await send('POST', '/api/auth/sign-out', {}, { cookie: phone });
@@ -167,7 +167,7 @@ describe('sessions', () => {
 
   // Walks the route table, so a route added later is covered without editing this test.
   it('are required by every API route except the sign-in ones', async () => {
-    const { app, send } = setup();
+    const { app, send } = await setup();
     const open = ['/api/auth/link', '/api/auth/verify', '/api/auth/sign-out'];
     const guarded = app.routes.filter((r) => r.method !== 'ALL' && r.path.startsWith('/api/') && !open.includes(r.path));
     expect(guarded.length).toBeGreaterThan(15);
@@ -183,7 +183,7 @@ describe('sessions', () => {
 
 describe('owners only reach their own data', () => {
   async function twoOwners() {
-    const app = setup();
+    const app = await setup();
     const mine = await seedVendor(app.call);
     const stop = mine.stop();
     await app.call('POST', `${mine.base}/stops`, stop);
@@ -246,8 +246,8 @@ describe('owners only reach their own data', () => {
   });
 
   it('hides vendors that have no owner', async () => {
-    const { call, db, mine } = await twoOwners();
-    db.$client.exec('update vendors set owner_id = null');
+    const { call, query, mine } = await twoOwners();
+    await query('update vendors set owner_id = null');
     expect((await call('GET', '/api/vendors')).body.items).toEqual([]);
     expect((await call('GET', mine.base)).status).toBe(404);
     expect((await call('POST', '/api/vendors', mine.vendor)).status).toBe(409);
@@ -279,14 +279,14 @@ describe('local email sender', () => {
 
 describe('seeding the synthetic vendors', () => {
   it('gives them to the named address, including ones made before sign-in', async () => {
-    const { db, clock, send, signIn } = setup();
+    const { db, query, clock, send, signIn } = await setup();
     const deps = { db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', email: { send: async () => {} } };
     await seed(deps, 'demo@example.com');
-    db.$client.exec('update vendors set owner_id = null');
+    await query('update vendors set owner_id = null');
     await seed(deps, 'Sam@Example.com');
     const res = await send('GET', '/api/vendors', undefined, { cookie: await signIn(EMAIL) });
     expect(res.body.items).toHaveLength(FIXTURES.length);
-    expect(db.$client.prepare('select count(*) from sessions').pluck().get()).toBe(1);
+    expect(await query('select * from sessions')).toHaveLength(1);
   });
 });
 

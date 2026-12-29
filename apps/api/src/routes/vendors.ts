@@ -10,44 +10,49 @@ const toVendor = ({ owner_id: _, ...row }: typeof vendors.$inferSelect) => publi
 
 export function vendorRoutes({ db, now }: AppDeps) {
   return new Hono()
-    .get('/', (c) => {
-      const items = db.select().from(vendors).where(eq(vendors.owner_id, c.get('owner').id)).orderBy(vendors.name).all();
+    .get('/', async (c) => {
+      const items = await db.select().from(vendors).where(eq(vendors.owner_id, c.get('owner').id)).orderBy(vendors.name);
       return c.json({ items: items.map(toVendor) });
     })
     .post('/', async (c) => {
       const input = parse(vendorCreate, await body(c));
       const hash = hashCreate(input);
       const owner_id = c.get('owner').id;
-      const existing = db.select().from(vendors).where(eq(vendors.id, input.id)).get();
-      if (existing && existing.owner_id !== owner_id) throw idConflict();
-      const done = replayed(existing, hash);
-      if (done) return c.json(toVendor(done), 200);
+      const byId = async () => (await db.select().from(vendors).where(eq(vendors.id, input.id)))[0];
+      // A resend of a create that already worked. Anyone else's id is a conflict.
+      const resent = (existing: typeof vendors.$inferSelect) => {
+        if (existing.owner_id !== owner_id) throw idConflict();
+        return c.json(toVendor(replayed(existing, hash)!), 200);
+      };
+      const existing = await byId();
+      if (existing) return resent(existing);
       const stamp = now().toISOString();
-      const row = db.insert(vendors).values({
+      const [row] = await db.insert(vendors).values({
         ...input, owner_id, default_menu_currency: input.default_menu_currency ?? input.currency,
         create_hash: hash, created_at: stamp, updated_at: stamp,
-      }).returning().get();
-      return c.json(toVendor(row), 201);
+      }).onConflictDoNothing().returning();
+      // No row means the same create arrived twice at once.
+      return row ? c.json(toVendor(row), 201) : resent((await byId())!);
     })
-    .get('/:vendorId', (c) => c.json(toVendor(requireVendor(db, c))))
+    .get('/:vendorId', async (c) => c.json(toVendor(await requireVendor(db, c))))
     .patch('/:vendorId', async (c) => {
-      const vendor = requireVendor(db, c);
+      const vendor = await requireVendor(db, c);
       const input = parse(vendorPatch, await body(c));
-      const row = db.update(vendors).set({ ...input, updated_at: now().toISOString() })
-        .where(eq(vendors.id, vendor.id)).returning().get();
-      return c.json(toVendor(row));
+      const [row] = await db.update(vendors).set({ ...input, updated_at: now().toISOString() })
+        .where(eq(vendors.id, vendor.id)).returning();
+      return c.json(toVendor(row!));
     })
-    .delete('/:vendorId', (c) => {
+    .delete('/:vendorId', async (c) => {
       const id = c.req.param('vendorId');
-      const mine = db.select({ id: vendors.id }).from(vendors)
-        .where(and(eq(vendors.id, id), eq(vendors.owner_id, c.get('owner').id))).get();
+      const [mine] = await db.select({ id: vendors.id }).from(vendors)
+        .where(and(eq(vendors.id, id), eq(vendors.owner_id, c.get('owner').id)));
       // 204 either way, so a repeated delete works and nothing is learned about other owners.
-      if (mine) db.transaction((tx) => {
+      if (mine) await db.transaction(async (tx) => {
         // Order matters: stops point at trucks and locations, results point at calibration records.
-        tx.delete(stops).where(eq(stops.vendor_id, id)).run();
-        tx.delete(scenarios).where(eq(scenarios.vendor_id, id)).run();
-        tx.delete(calibrationRecords).where(eq(calibrationRecords.vendor_id, id)).run();
-        tx.delete(vendors).where(eq(vendors.id, id)).run();
+        await tx.delete(stops).where(eq(stops.vendor_id, id));
+        await tx.delete(scenarios).where(eq(scenarios.vendor_id, id));
+        await tx.delete(calibrationRecords).where(eq(calibrationRecords.vendor_id, id));
+        await tx.delete(vendors).where(eq(vendors.id, id));
       });
       return c.body(null, 204);
     });
