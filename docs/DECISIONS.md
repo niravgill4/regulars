@@ -21,6 +21,23 @@ Date: 2026-12-29. "Default" means the owner had not answered when it was applied
 - **Email:** no provider chosen. `EmailSender` (`apps/api/src/email/sender.ts`) is the one thing to replace; the local one sends nothing and saves messages to a folder.
 - **Still local only:** the API listens on 127.0.0.1, refuses other host names and accepts only JSON writes.
 
+## Phase 6 decisions
+- **Imports run in the request.** Parsing and saving take seconds even for a large file. Weather is filled afterwards, in the same process; a restart leaves those stops without weather.
+- **No import history table,** so no new migration. A stop made from a file gets an id worked out from the file's rows, which is what makes a second import add nothing.
+- **A logged stop is never overwritten** by an import.
+- **One stop per place and day** from a sales file. Two services at one place on one day are added together.
+- **POS order:** generic CSV, then Square, Toast, Clover, SumUp, as the build prompt lists them. Which one the beta owners use is still open.
+- **Before any hosting:** the import routes accept 40 MB bodies. Add a per-owner limit.
+
+## Card codes from imports
+Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
+- Only when the owner ticks it, per import. Kept per card sale: local time, amount, and a code.
+- The code is HMAC-SHA256 of vendor, card type and last 4 digits, with a secret kept beside the database (`data/card-key`, or `CARD_KEY`). Last-4 digits are only 10,000 values, so a plain salted hash in the same database could be reversed.
+- No names, phones, emails or longer card numbers are stored.
+- **The count is rough.** Different people can share a card type and last 4 digits, and one person with two cards counts twice.
+- Deleting a stop, or the vendor, deletes its codes. Nothing reads them yet.
+- Which exports carry the digits: Square ("PAN Suffix") and SumUp are guessed from memory. Toast's order export has none.
+
 ## Before any hosting (sign-in)
 - Choose an email provider, with a time limit on the send call. The local sender prints working sign-in links to the console.
 - Limit link requests per caller, not only per address. A 429 also shows that an address asked for links recently.

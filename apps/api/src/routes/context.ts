@@ -14,6 +14,8 @@ export type AppDeps = {
   weather: WeatherProvider | null;
   now: () => Date;
   email: EmailSender;
+  /** Secret for scrambling card digits. Kept outside the database, so a copy of the database cannot be unscrambled. */
+  cardKey: string;
   /** Where the web app runs. Sign-in links point here. */
   appUrl: string;
 };

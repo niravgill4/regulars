@@ -11,9 +11,9 @@ import { Button, Chips, Field, FieldError } from './ui';
 const TYPES = Object.entries(LOCATION_TYPES).map(([value, label]) => ({ value: value as Location['type'], label }));
 
 /** Add or edit a location. The caller lays out the fields and the save button, so it works in a sheet and in setup. */
-export function useLocationForm({ location, onSaved }: { location?: Location; onSaved: (id: string) => void }) {
+export function useLocationForm({ location, suggestedName = '', onSaved }: { location?: Location; suggestedName?: string; onSaved: (id: string) => void }) {
   const store = useStore();
-  const [name, setName] = useState(location?.name ?? '');
+  const [name, setName] = useState(location?.name ?? suggestedName);
   const [type, setType] = useState<Location['type'] | null>(location?.type ?? null);
   const [start, setStart] = useState(location?.typical_start ?? '');
   const [end, setEnd] = useState(location?.typical_end ?? '');
