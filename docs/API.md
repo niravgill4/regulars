@@ -147,6 +147,37 @@ Both `Result` fields are `null` without sales figures, and on results made befor
 
 A regular here came on 3 or more different days in the 8 weeks. `regulars_estimate` counts everyone behind the orders, so don't compare the two or show one as a change from the other. If `all_customers` is `null`, label `paying_by_card` as card payers only.
 
+## The account: stored data, export, delete, privacy (Phase 7)
+
+Types: `packages/contracts/src/account.ts`. These act on the signed-in account, which is every business (vendor) it has.
+The signed-in email address is also at GET `/api/auth/session`.
+
+| Method and path | Send | Success | Does |
+|---|---|---|---|
+| GET `/api/account/data` | | 200 `AccountData` | Counts of what is stored, for the delete confirmation |
+| GET `/api/account/export` | | 200 `application/zip` | Downloads everything as CSV files |
+| POST `/api/account/delete` | `{ "confirm": true }` | 204 | Deletes everything, the account included, and signs out every device |
+| GET `/api/account/privacy` | | 200 `PrivacySettings` | |
+| PATCH `/api/account/privacy` | `{ "weather_lookup"?, "ai_summaries"? }` | 200 `PrivacySettings` | Both are on until turned off |
+
+### Export
+One zip, `regulars-export-YYYY-MM-DD.zip` (the name is in `Content-Disposition`), with a `README.txt` that says what
+each file holds. `stops.csv` uses the column names of the importer's own-log sheet, so it can be imported again.
+A link (`<a href="/api/account/export" download>`) is enough while signed in. Signed out, the answer is the usual
+401 as JSON. Changes still waiting on a device are not in it.
+
+### Delete
+Without `"confirm": true` the answer is 400 `invalid_request` (`fields.confirm`) and nothing is deleted.
+The answer clears the session cookie. The web app must then clear what it keeps on the device, unsent changes
+included, and show the welcome page. Database backups can hold the data for a while after: say it is gone from
+backups within 30 days (`PRIVACY.md`). The same address can sign in again and starts empty.
+
+### Privacy settings
+- `weather_lookup` off: new and changed stops are not sent to the weather service. Weather typed in still saves.
+- `ai_summaries` off: results get the template summary. `ai_summaries_configured` is false when there is no
+  language model anyway.
+- Card codes stay a choice made at each import (`save_cards`), and are shown and deleted at `/card-visits`.
+
 ## Rules the web app can rely on
 - The client picks every `id` (a UUID). Sending the same create again returns 200 and changes nothing, so an offline queue can resend. The same id with other content, or from another owner, is 409 `id_conflict`.
 - A second stop for the same truck, location, date and start is 409 `duplicate_stop`, with `existing_id`.
