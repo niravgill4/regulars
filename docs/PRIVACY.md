@@ -17,7 +17,8 @@ Written 2026-12-29 for the app as its owner runs it: hosted on Vercel, for the o
 - Card codes, only if you tick the box when you import (see below).
 
 A home address can be swapped for a general area: tick "Keep a general area only" on a location, and the app
-saves a point within about a kilometer. The address you typed is not saved.
+saves a point within about a kilometer. The address you typed is not saved. The server does this itself, so an
+address or exact point sent for a general area is dropped.
 
 A sales file you import is read and not kept. Only the figures above come out of it.
 

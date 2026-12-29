@@ -17,7 +17,8 @@ Choices beyond the build prompt:
 - `vendors.owner_id` ties a vendor to one account. It is empty only on rows made before sign-in, which nobody can see.
 - `stops.vendor_id`, with composite keys, so a stop cannot use another vendor's truck or location.
 - One stop per truck, location, date and start time.
-- `locations.area_only` for owners who give a general area (Part 9.3).
+- `locations.area_only` for owners who give a general area (Part 9.3). The API then keeps no address and rounds the
+  point to 0.01 degrees.
 - `results.input_snapshot`, `seed`, `draws`, `calibration_records.seed` and `calibration_records.history` (the stops the fit used) so runs can be repeated (10.3).
 - A result takes the id of the job that made it, so a job run twice makes one result.
 - `results.by_segment` stays empty.

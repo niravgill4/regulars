@@ -185,3 +185,11 @@ The owner replaced the five-owner beta with one user, the owner, on a real web a
 - **Found while testing:** in WebKit the bars under "Where the change comes from" had no width; an email address typed or filled in before the sign-in page's code arrived was wiped, in every browser; on a phone the menu could cover the focused button; some figures on the orange scale were too faint; every page had the same title; one table's headers were off by a column for a screen reader.
 - **Browsers.** All 101 browser tests pass in Chromium. In Firefox 162, 45 of 61 pass, and the map was also drawn there with software graphics. The other 16 use things the test tool can't do there yet (reading request bodies, switching the network off, dropping), so forecasts, comparing plans and logging with the server gone were tried in Firefox by script, on the real engine. Dragging a location onto a day starts in Firefox, but the drop could not be tested; the list on each day does the same. WebKitGTK 2.52, the open source relative of Safari, was driven through sign-in, every main page, logging a stop and a what-if on the real engine, at desktop and phone widths. Screen reader output was read from the browser's accessibility tree.
 - **Not checked:** Safari itself on a Mac or iPhone, a real phone, dropping in Firefox, and VoiceOver, NVDA or TalkBack.
+
+## General areas enforced on the server, 2026-12-29
+| Part | Model |
+|---|---|
+| API rule, migration for older rows, tests, docs | Claude Sonnet 5.6, high effort |
+
+- PR 14 stopped the app sending an exact address for a general area; the API still accepted one. It now drops it and rounds the point, and migration 0003 cleans rows saved before.
+

@@ -18,6 +18,15 @@ function checkCoordinates(row: { lat?: number | null; lng?: number | null }) {
   }
 }
 
+type Spot = { area_only?: boolean | null; address?: string | null; lat?: number | null; lng?: number | null };
+
+/** A general area keeps no address and only a point to about a kilometre, whatever was sent. */
+function asKept<R extends Spot>(row: R): R {
+  if (!row.area_only) return row;
+  const roughly = (n: number | null | undefined) => (n == null ? n : Math.round(n * 100) / 100);
+  return { ...row, address: null, lat: roughly(row.lat), lng: roughly(row.lng) };
+}
+
 export function placeRoutes({ db, now }: AppDeps, kind: keyof typeof kinds) {
   const { create, patch, stopColumn } = kinds[kind];
   // The two tables share every column used here.
@@ -37,8 +46,11 @@ export function placeRoutes({ db, now }: AppDeps, kind: keyof typeof kinds) {
     })
     .post('/', async (c) => {
       const vendor = await requireVendor(db, c);
-      const input = parse(create, await body(c)) as typeof locations.$inferInsert;
-      if (kind === 'location') checkCoordinates(input);
+      let input = parse(create, await body(c)) as typeof locations.$inferInsert;
+      if (kind === 'location') {
+        checkCoordinates(input);
+        input = asKept(input);
+      }
       const hash = hashCreate(input);
       const byId = async () => (await db.select().from(table).where(eq(table.id, input.id)))[0];
       const done = replayed(await byId(), hash, vendor.id);
@@ -52,10 +64,26 @@ export function placeRoutes({ db, now }: AppDeps, kind: keyof typeof kinds) {
     })
     .get('/:id', async (c) => c.json(publicRow(await find((await requireVendor(db, c)).id, c.req.param('id')))))
     .patch('/:id', async (c) => {
-      const existing = await find((await requireVendor(db, c)).id, c.req.param('id'));
+      const vendor = await requireVendor(db, c);
+      const id = c.req.param('id');
+      await find(vendor.id, id);
       const input = parse(patch, await body(c)) as Partial<typeof locations.$inferInsert>;
-      if (kind === 'location') checkCoordinates({ ...existing, ...input });
-      const [row] = await db.update(table).set({ ...input, updated_at: now().toISOString() }).where(eq(table.id, existing.id)).returning();
+      const row = await db.transaction(async (tx) => {
+        // Held, so two changes at once can't leave an address on a general area.
+        const [existing] = await tx.select().from(table).where(eq(table.id, id)).for('update');
+        if (!existing) return null;
+        let change = input;
+        if (kind === 'location') {
+          const after = { ...existing, ...input };
+          checkCoordinates(after);
+          if (after.area_only) {
+            const { address, lat, lng } = asKept(after);
+            change = { ...input, address, lat, lng };
+          }
+        }
+        const [updated] = await tx.update(table).set({ ...change, updated_at: now().toISOString() }).where(eq(table.id, id)).returning();
+        return updated;
+      });
       if (!row) throw notFound(kind); // Deleted while we read the request.
       return c.json(publicRow(row));
     })
