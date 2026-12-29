@@ -280,7 +280,7 @@ describe('local email sender', () => {
 describe('seeding the synthetic vendors', () => {
   it('gives them to the named address, including ones made before sign-in', async () => {
     const { db, clock, send, signIn } = setup();
-    const deps = { db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', email: { send: async () => {} } };
+    const deps = { db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', cardKey: 'test-card-key', email: { send: async () => {} } };
     await seed(deps, 'demo@example.com');
     db.$client.exec('update vendors set owner_id = null');
     await seed(deps, 'Sam@Example.com');

@@ -14,7 +14,7 @@ describe('reading a Square transactions export', () => {
     const reading = readExport(fixture, US);
     expect(reading).toMatchObject({ format: 'square', kind: 'transactions', missing: [], problems: [], total: 15 });
     expect(detect(reading.headers).format).toBe('square');
-    expect(reading.columns).toEqual({ date: 'Date', time: 'Time', amount: 'Gross Sales', order_id: 'Transaction ID', location: 'Location' });
+    expect(reading.columns).toEqual({ date: 'Date', time: 'Time', amount: 'Gross Sales', order_id: 'Transaction ID', location: 'Location', card_digits: 'PAN Suffix', card_brand: 'Card Brand' });
   });
 
   test('reads US dates, the refund and its sign', () => {

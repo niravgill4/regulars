@@ -79,6 +79,32 @@ describe('reading a generic sales file', () => {
   });
 });
 
+describe('card digits', () => {
+  const file = csv(
+    'Date,Time,Total Collected,Gross Sales,Time Zone,Transaction ID,Card Brand,PAN Suffix',
+    '2026-03-02,11:00,0,10.00,CST,A,Visa,1234',
+    '2026-03-02,11:00,0,5.00,CST,A,Visa,1234',
+    '2026-03-02,12:00,0,7.00,CST,B,MasterCard,**** 42',
+    '2026-03-02,13:00,0,3.00,CST,C,,',
+    '2026-03-03,00:30,0,4.00,CST,D,Visa,4111111111111234',
+  );
+
+  test('gives one card sale per order, keeping only the card type and last 4 digits', () => {
+    const out = groupStops(readExport(file, US), { locations: [lot], days: { '2026-03-02': lot.id } });
+    expect(out.groups[0]!.card_sales).toEqual([
+      { ref: 'A', date: '2026-03-02', time: '11:00', cents: 1500, card: 'visa:1234' },
+      { ref: 'B', date: '2026-03-02', time: '12:00', cents: 700, card: 'mastercard:0042' },
+      { ref: 'D', date: '2026-03-03', time: '00:30', cents: 400, card: 'visa:1234' },
+    ]);
+  });
+
+  test('a refunded order is not a visit', () => {
+    const refunded = csv('Date,Amount,Order ID,Last 4', '2026-03-02,10,A,1111', '2026-03-02,-10,A,', '2026-03-02,4,B,2222');
+    const out = groupStops(readExport(refunded, { ...US, columns: { card_digits: 'Last 4' } }), { locations: [lot], days: { '2026-03-02': lot.id } });
+    expect(out.groups[0]!.card_sales.map((c) => c.ref)).toEqual(['B']);
+  });
+});
+
 describe('which comes first, the day or the month', () => {
   const read = (lines: string[], options = US) => readExport(csv('Date,Amount', ...lines), options);
   const dates = (r: ReturnType<typeof read>) => r.sales.map((s) => s.date);

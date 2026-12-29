@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HttpError } from './lib/errors.ts';
 import { authRoutes } from './routes/auth.ts';
+import { cardVisitRoutes } from './routes/card-visits.ts';
 import { importRoutes } from './routes/imports.ts';
 import { requireOwner, type AppDeps } from './routes/context.ts';
 import { placeRoutes } from './routes/places.ts';
@@ -50,6 +51,7 @@ export function createApp(deps: AppDeps) {
   app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
   app.route('/api/vendors/:vendorId/stops', stopRoutes(deps));
   app.route('/api/vendors/:vendorId/imports', importRoutes(deps));
+  app.route('/api/vendors/:vendorId/card-visits', cardVisitRoutes(deps));
 
   app.notFound(() => fail(new HttpError(404, 'not_found', 'There is nothing at that address.')));
   app.onError((error) => {

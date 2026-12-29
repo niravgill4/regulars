@@ -1,11 +1,11 @@
 // Reading a sales export or the owner's own log into stops. Preview and commit plan the same way,
 // so what the owner was shown is what gets stored.
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { importRequest, type ImportPreview, type ImportProblem } from '@regulars/contracts';
 import { groupStops, readExport, UnreadableFile, type Reading, type StopGroup } from '@regulars/importers';
-import { locations, stops, trucks, vendors } from '../db/schema.ts';
+import { locations, stops, trucks, vendors, visits } from '../db/schema.ts';
 import { HttpError, invalid, parse } from '../lib/errors.ts';
 import { hashCreate } from '../lib/records.ts';
 import { todayIn, utcOffset } from '../lib/time.ts';
@@ -21,9 +21,9 @@ const SHOWN_PROBLEMS = 100;
 const SHOWN_ITEMS = 200;
 const WEATHER_AT_ONCE = 4;
 
-/** The same vendor and rows always give the same id, so a file sent again finds what it made. */
-function stopId(vendorId: string, fingerprint: string): string {
-  const h = createHash('sha256').update(`${vendorId}\n${fingerprint}`).digest('hex');
+/** The same parts always give the same id, so a file sent again finds what it made. */
+function idFrom(...parts: string[]): string {
+  const h = createHash('sha256').update(parts.join('\n')).digest('hex');
   const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -81,7 +81,7 @@ export function importRoutes(deps: AppDeps) {
     const grouped = groupStops(reading, {
       locations: places, places: input.places as Record<string, string> | undefined, days: input.days as Record<string, string> | undefined,
     });
-    return { vendor, truck: truck!, places, reading, grouped, ...sort(vendor, truck!.id, places, reading, grouped.groups) };
+    return { vendor, places, reading, grouped, save_cards: input.save_cards === true, ...sort(vendor, truck!.id, places, reading, grouped.groups) };
   }
 
   /** Splits the stops in a file into new ones, ones already logged and ones that cannot be stored. */
@@ -97,6 +97,19 @@ export function importRoutes(deps: AppDeps) {
 
     const today = todayIn(vendor.timezone, now());
     const fresh: Row[] = [];
+    const cardRows: (typeof visits.$inferInsert)[] = [];
+    /** Card sales belong to the stop the rows are about, whether it is new or was logged before. */
+    function visit(group: StopGroup, stopId: string) {
+      for (const sale of group.card_sales) {
+        const time = sale.time ?? '12:00';
+        cardRows.push({
+          id: idFrom(stopId, sale.ref), vendor_id: vendor.id, stop_id: stopId, amount_cents: sale.cents,
+          // Scrambled per vendor, so the same card cannot be followed from one business to another.
+          customer_key: createHmac('sha256', deps.cardKey).update(`${vendor.id}\n${sale.card}`).digest('hex'),
+          timestamp: `${sale.date}T${time}:00${utcOffset(vendor.timezone, sale.date, time)}`,
+        });
+      }
+    }
     const inFile = new Set<string>();
     const items: ImportPreview['items'] = [];
     const problems: ImportProblem[] = [];
@@ -105,7 +118,7 @@ export function importRoutes(deps: AppDeps) {
       const refuse = (reason: string) => problems.push({ row: group.row, kind: 'bad', reason });
       if (group.date > today) { refuse('The date is in the future.'); continue; }
       const { start_time, end_time } = hours(group, where.get(group.location_id)!);
-      const id = stopId(vendor.id, group.fingerprint);
+      const id = idFrom(vendor.id, group.fingerprint);
       const slot = `${group.location_id} ${group.date}`;
       const exact = `${slot} ${start_time}`;
       const show = (status: Status) => items.push({
@@ -115,12 +128,17 @@ export function importRoutes(deps: AppDeps) {
 
       // A sales file makes one stop per place and day. A log row only meets a stop with its start time, or one without.
       const twin = at.get(slot)?.find((s) => reading.kind === 'transactions' || group.start_time === null || s.start_time === null || s.start_time === start_time);
-      if (ids.has(id)) { show('already_logged'); continue; }
+      if (ids.has(id)) {
+        visit(group, id);
+        show('already_logged');
+        continue;
+      }
       if (inFile.has(exact) || inFile.has(id)) { refuse('The same stop is in the file twice.'); continue; }
       inFile.add(exact).add(id);
       if (twin) {
         const same = twin.gross_sales_cents === group.gross_sales_cents
           && (group.transactions_count === null || twin.transactions_count === group.transactions_count);
+        if (!twin.cancelled) visit(group, twin.id);
         show(same ? 'already_logged' : 'different');
         continue;
       }
@@ -138,13 +156,16 @@ export function importRoutes(deps: AppDeps) {
         ...content, vendor_id: vendor.id, utc_offset: utcOffset(vendor.timezone, group.date, start_time ?? '12:00'),
         create_hash: hashCreate(content), created_at: stamp, updated_at: stamp,
       });
+      if (!group.cancelled) visit(group, id);
       show('new');
     }
-    return { fresh, items, refused: problems };
+    const kept = new Set(db.select({ id: visits.id }).from(visits).where(eq(visits.vendor_id, vendor.id)).all().map((v) => v.id));
+    const newVisits = cardRows.filter((v) => !kept.has(v.id));
+    return { fresh, items, refused: problems, cardRows, newVisits };
   }
 
   function preview(planned: Awaited<ReturnType<typeof plan>>): ImportPreview {
-    const { places, reading, grouped, items, refused } = planned;
+    const { places, reading, grouped, items, refused, cardRows, newVisits } = planned;
     const problems = [...reading.problems, ...grouped.problems, ...refused].sort((a, b) => a.row - b.row);
     const counts = new Map<string, ImportPreview['problem_counts'][number]>();
     for (const { kind, reason } of problems) {
@@ -169,6 +190,10 @@ export function importRoutes(deps: AppDeps) {
       items: items.reverse().slice(0, SHOWN_ITEMS),
       from: dates[0] ?? null,
       to: dates.at(-1) ?? null,
+      cards: {
+        available: kind === 'transactions' && columns.card_digits !== undefined,
+        visits: cardRows.length, new_visits: newVisits.length, distinct: new Set(cardRows.map((v) => v.customer_key)).size,
+      },
     };
   }
 
@@ -218,18 +243,21 @@ export function importRoutes(deps: AppDeps) {
     .post('/commit', async (c) => {
       usual.clear();
       const planned = await plan(c);
-      const { vendor, reading, fresh } = planned;
+      const { vendor, reading, fresh, newVisits, save_cards } = planned;
       if (reading.missing.length) {
         throw invalid({ columns: `Choose the column for: ${reading.missing.join(', ')}.` });
       }
+      const saving = save_cards ? newVisits : [];
       db.transaction((tx) => {
         for (const row of fresh) tx.insert(stops).values(row).run();
+        // Two orders in one file can carry the same id.
+        for (const row of saving) tx.insert(visits).values(row).onConflictDoNothing().run();
       });
       if (deps.weather) {
         void fillWeather(vendor, fresh).catch((error: unknown) => {
           console.warn('Weather for an import was not filled:', error instanceof Error ? error.name : 'unknown error');
         });
       }
-      return c.json({ ...preview(planned), created: fresh.length });
+      return c.json({ ...preview(planned), created: fresh.length, saved_visits: saving.length });
     });
 }

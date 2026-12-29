@@ -10,6 +10,8 @@ export const sumup: Preset = {
     time: ['time'],
     amount: ['price (gross)', 'total', 'amount (gross)', 'amount'],
     order_id: ['transaction id'],
+    card_digits: ['last 4 digits', 'card last 4 digits'],
+    card_brand: ['card type'],
   },
   dateOrder: 'dmy',
   skip: [{ headings: ['status'], values: ['failed', 'cancelled', 'pending', 'declined'], reason: 'Payment did not go through.' }],

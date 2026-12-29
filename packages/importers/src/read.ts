@@ -23,7 +23,11 @@ export type ReadOptions = {
 
 type Source = { row: number; date: string; tag: string | null; /** Every cell, so a row can be told from another. */ raw: string };
 /** One line of a sales file. */
-export type Sale = Source & { time: string | null; cents: number; order: string | null; refund: boolean };
+export type Sale = Source & {
+  time: string | null; cents: number; order: string | null; refund: boolean;
+  /** Card type and last 4 digits, like "visa:1234". Never more of the number than that. */
+  card: string | null;
+};
 /** One line of the owner's own log. */
 export type LoggedStop = Source & {
   start_time: string | null; end_time: string | null;
@@ -155,7 +159,7 @@ export function readExport(content: string, options: ReadOptions): Reading {
       const amount = money(text);
       if (amount === null) return bad('The amount could not be read.');
       const refund = amount < 0 || (preset.refunds ? matches(cells, preset.refunds) : false);
-      reading.sales.push({ ...source, time, cents: refund ? -Math.abs(amount) : amount, order: cell(cells, 'order_id') || null, refund });
+      reading.sales.push({ ...source, time, cents: refund ? -Math.abs(amount) : amount, order: cell(cells, 'order_id') || null, refund, card: card(cells) });
       return;
     }
 
@@ -164,6 +168,12 @@ export function readExport(content: string, options: ReadOptions): Reading {
     reading.stops.push(stop);
   });
   return reading;
+
+  function card(cells: string[]): string | null {
+    const digits = cell(cells, 'card_digits').replace(/\D/g, '').slice(-4);
+    const brand = cell(cells, 'card_brand').toLowerCase().replace(/[^a-z]/g, '');
+    return digits ? `${brand}:${digits.padStart(4, '0')}` : null;
+  }
 
   /** A row of the owner's log, or why it was refused. */
   function loggedStop(cells: string[], start: string | null, source: Source): LoggedStop | string {

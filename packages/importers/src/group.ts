@@ -30,11 +30,36 @@ export type StopGroup = {
   event_note: string | null;
   notes: string | null;
   weather: LoggedStop['weather'];
+  /** Orders paid by card. Empty for a logged stop or a file without card digits. */
+  card_sales: CardSale[];
   /** The rows the stop came from. The same rows always give the same text, wherever they are put. */
   fingerprint: string;
   /** Lowest row number, for reporting a problem with this stop. */
   row: number;
 };
+
+/** `ref` tells one order from another within a stop, the same way each time the rows are read. */
+export type CardSale = { ref: string; date: string; time: string | null; cents: number; card: string };
+
+/** One entry per order that had a card, with what it came to after refunds. */
+function cardSales(sales: Sale[]): CardSale[] {
+  const orders = new Map<string, Omit<CardSale, 'card'> & { card: string | null }>();
+  const seen = new Map<string, number>();
+  for (const sale of sales) {
+    let ref = sale.order;
+    if (ref === null) {
+      const same = `${sale.date} ${sale.time}|${sale.cents}|${sale.card}`;
+      const nth = (seen.get(same) ?? 0) + 1;
+      seen.set(same, nth);
+      ref = `${same}|${nth}`;
+    }
+    const order = orders.get(ref) ?? { ref, date: sale.date, time: sale.time, cents: 0, card: null };
+    order.cents += sale.cents;
+    if (!sale.refund) order.card ??= sale.card;
+    orders.set(ref, order);
+  }
+  return [...orders.values()].filter((o): o is CardSale => o.card !== null && o.cents > 0 && o.cents <= MAX_CENTS);
+}
 
 export type Grouped = {
   groups: StopGroup[];
@@ -109,7 +134,7 @@ export function groupStops(reading: Reading, assignment: Assignment): Grouped {
   const groups: StopGroup[] = [];
 
   if (reading.kind === 'transactions') {
-    type Pile = { date: string; location_id: string; sales_cents: number; orders: number; ids: Set<string>; first_time: string | null; last_time: string | null; raws: string[]; row: number };
+    type Pile = { date: string; location_id: string; sales_cents: number; orders: number; ids: Set<string>; first_time: string | null; last_time: string | null; sales: Sale[]; row: number };
     const piles = new Map<string, Pile>();
     for (const sale of reading.sales) {
       const date = serviceDay(sale);
@@ -117,9 +142,9 @@ export function groupStops(reading: Reading, assignment: Assignment): Grouped {
       if (location_id === null) continue;
       const id = `${date}\n${location_id}`;
       let pile = piles.get(id);
-      if (!pile) piles.set(id, (pile = { date, location_id, sales_cents: 0, orders: 0, ids: new Set(), first_time: null, last_time: null, raws: [], row: sale.row }));
+      if (!pile) piles.set(id, (pile = { date, location_id, sales_cents: 0, orders: 0, ids: new Set(), first_time: null, last_time: null, sales: [], row: sale.row }));
       addSale(pile, sale);
-      pile.raws.push(sale.raw);
+      pile.sales.push(sale);
     }
     for (const pile of piles.values()) {
       if (!pile.orders) {
@@ -135,14 +160,14 @@ export function groupStops(reading: Reading, assignment: Assignment): Grouped {
         gross_sales_cents: Math.max(0, pile.sales_cents), transactions_count: pile.orders,
         first_time: pile.first_time, last_time: pile.last_time,
         sold_out_at: null, cancelled: false, cancel_reason: null, event_flag: 'none', event_note: null, notes: null, weather: {},
-        fingerprint: pile.raws.sort().join('\n'), row: pile.row,
+        card_sales: cardSales(pile.sales), fingerprint: pile.sales.map((s) => s.raw).sort().join('\n'), row: pile.row,
       });
     }
   } else {
     for (const { raw, tag, row, ...stop } of reading.stops) {
       const location_id = locate(stop.date, tag);
       if (location_id === null) continue;
-      groups.push({ ...stop, location_id, first_time: null, last_time: null, fingerprint: raw, row });
+      groups.push({ ...stop, location_id, first_time: null, last_time: null, card_sales: [], fingerprint: raw, row });
     }
   }
 

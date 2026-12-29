@@ -10,6 +10,8 @@ export const toast: Preset = {
     amount: ['amount'],
     order_id: ['order id'],
     location: ['location'],
+    card_digits: ['last 4 card digits', 'card last 4', 'last 4'],
+    card_brand: ['card type', 'card brand'],
   },
   dateOrder: 'mdy',
   skip: [{ headings: ['voided'], values: ['true'], reason: 'Voided order.' }],

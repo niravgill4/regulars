@@ -70,3 +70,14 @@ Body: `content` (the file as text, up to 15 million characters), and optionally 
 - A file that is not a usable CSV is 400 `fields.content`.
 - A stop already logged for that truck, place and day is never changed. Other totals count as `different`.
 - Weather for new stops is filled after the answer is sent. It stays empty if the service fails.
+
+### Card codes
+
+Off unless a commit sends `save_cards: true`. `preview.cards` says how many card sales a commit would keep.
+
+| Method and path | Does |
+|---|---|
+| GET `/api/vendors/:vendorId/card-visits` | What is kept (`CardData`): counts, date range and the five newest rows |
+| DELETE `/api/vendors/:vendorId/card-visits` | Deletes all of it. Stops stay |
+
+Importing the same file again with `save_cards: true` adds the codes for stops already logged.

@@ -152,6 +152,71 @@ describe('importing POS exports', () => {
   });
 });
 
+describe('card codes', () => {
+  const file = csv(
+    'Date,Time,Time Zone,Gross Sales,Transaction ID,Card Brand,PAN Suffix,Customer Name',
+    '2026-12-01,11:45,CST,10.00,A,Visa,9731,Pat Sample',
+    '2026-12-01,12:30,CST,15.50,B,,,',
+    '2026-12-02,12:00,CST,8.00,C,Visa,9731,Pat Sample',
+  );
+  const stored = async (t: Awaited<ReturnType<typeof world>>) => (await t.call('GET', `${t.base}/card-visits`)).body;
+
+  test('nothing is kept unless the owner asks', async () => {
+    const t = await world();
+    const seen = (await t.preview({ content: file, days: days(t.location.id) })).body;
+    expect(seen.cards).toEqual({ available: true, visits: 2, new_visits: 2, distinct: 1 });
+    expect((await t.commit({ content: file, days: days(t.location.id) })).body.saved_visits).toBe(0);
+    expect(await stored(t)).toEqual({ visits: 0, distinct: 0, from: null, to: null, sample: [] });
+  });
+
+  test('keeps a scrambled code, the time and the amount, once', async () => {
+    const t = await world();
+    const body = { content: file, days: days(t.location.id), save_cards: true };
+    expect((await t.commit(body)).body).toMatchObject({ created: 2, saved_visits: 2 });
+    expect((await t.commit(body)).body).toMatchObject({ created: 0, saved_visits: 0, cards: { visits: 2, new_visits: 0 } });
+    const data = await stored(t);
+    expect(data).toMatchObject({ visits: 2, distinct: 1 });
+    expect(data.sample[0]).toEqual({ timestamp: '2026-12-02T12:00:00-06:00', amount_cents: 800, customer_key: data.sample[1].customer_key });
+    expect(data.sample[0].customer_key).toMatch(/^[0-9a-f]{64}$/);
+    // No digits or names anywhere in the database.
+    expect(t.db.$client.serialize().includes('9731')).toBe(false);
+    expect(t.db.$client.serialize().includes('Pat Sample')).toBe(false);
+  });
+
+  test('can be switched on for a file already imported', async () => {
+    const t = await world();
+    await t.commit({ content: file, days: days(t.location.id) });
+    expect((await t.commit({ content: file, days: days(t.location.id), save_cards: true })).body).toMatchObject({ created: 0, saved_visits: 2 });
+  });
+
+  test('the same card looks different to another vendor', async () => {
+    const t = await world();
+    const u = await seedVendor(t.call);
+    await t.commit({ content: file, days: days(t.location.id), save_cards: true });
+    await t.call('POST', `${u.base}/imports/commit`, { content: file, days: days(u.location.id), save_cards: true });
+    const other = (await t.call('GET', `${u.base}/card-visits`)).body;
+    expect(other.visits).toBe(2);
+    expect(other.sample[0].customer_key).not.toBe((await stored(t)).sample[0].customer_key);
+  });
+
+  test('the owner can delete it all, and only their own', async () => {
+    const t = await world();
+    await t.commit({ content: file, days: days(t.location.id), save_cards: true });
+    const stranger = await t.signIn('other@example.com');
+    expect((await t.send('DELETE', `${t.base}/card-visits`, undefined, { cookie: stranger })).status).toBe(404);
+    expect((await t.call('DELETE', `${t.base}/card-visits`)).status).toBe(204);
+    expect((await stored(t)).visits).toBe(0);
+    expect((await t.logged()).total).toBe(2);
+  });
+
+  test('deleting a stop takes its card visits with it', async () => {
+    const t = await world();
+    await t.commit({ content: file, days: days(t.location.id), save_cards: true });
+    await t.call('DELETE', `${t.base}/stops/${(await t.logged()).items[0].id}`);
+    expect((await stored(t)).visits).toBe(1);
+  });
+});
+
 describe('weather', () => {
   test('is filled in after the import, not while the owner waits', async () => {
     let release!: () => void;

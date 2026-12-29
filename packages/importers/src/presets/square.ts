@@ -15,6 +15,8 @@ export const square: Preset = {
     amount: ['gross sales'],
     order_id: ['transaction id', 'payment id'],
     location: ['location', 'device name'],
+    card_digits: ['pan suffix'],
+    card_brand: ['card brand'],
   },
   dateOrder: 'mdy',
   refunds: { headings: ['event type'], values: ['refund'] },

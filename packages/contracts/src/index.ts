@@ -113,6 +113,7 @@ export const IMPORT_FIELDS = [
   'date', 'time', 'amount', 'order_id', 'location',
   'end_time', 'orders', 'sold_out_at', 'cancelled', 'cancel_reason', 'event_flag', 'event_note', 'notes',
   'temp_c', 'precip_mm', 'wind_kph', 'condition',
+  'card_digits', 'card_brand',
 ] as const;
 export const DATE_ORDERS = ['mdy', 'dmy'] as const;
 /** The largest file the API reads, in characters. */
@@ -132,6 +133,8 @@ export const importRequest = z.strictObject({
   places: z.record(z.string(), z.union([id, z.literal('by_day'), z.literal('skip')])).optional(),
   /** Where the truck was on days the file cannot say. */
   days: z.record(localDate, z.union([id, z.literal('skip')])).optional(),
+  /** The owner's opt-in to keep a scrambled card code per card sale, to count repeat visits. Off when left out. */
+  save_cards: z.boolean().optional(),
 });
 
 export type ImportRequest = z.input<typeof importRequest>;
@@ -176,8 +179,24 @@ export type ImportPreview = {
   /** First and last day the stops in this file cover. */
   from: string | null;
   to: string | null;
+  /**
+   * Card sales in the stops this file covers. `available` is false when no column of card digits is chosen.
+   * `new_visits` are the ones not stored yet: a commit with `save_cards` stores exactly that many.
+   */
+  cards: { available: boolean; visits: number; new_visits: number; distinct: number };
 };
-export type ImportResult = ImportPreview & { created: number };
+export type ImportResult = ImportPreview & { created: number; saved_visits: number };
+
+/** Everything kept from card sales. GET and DELETE /api/vendors/:vendorId/card-visits. */
+export type CardData = {
+  visits: number;
+  /** Different scrambled codes. Two people can share one, and one person with two cards has two. */
+  distinct: number;
+  from: string | null;
+  to: string | null;
+  /** The five newest rows, as stored. */
+  sample: { timestamp: string; amount_cents: number; customer_key: string }[];
+};
 
 export type SignInRequest = z.input<typeof signInRequest>;
 export type VerifyRequest = z.input<typeof verifyRequest>;
