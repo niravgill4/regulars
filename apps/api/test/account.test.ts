@@ -10,7 +10,7 @@ import type { AppDeps } from '../src/app.ts';
 import * as schema from '../src/db/schema.ts';
 import { loadFixtures, readFixture } from '../src/fixtures.ts';
 import { runNextJob } from '../src/jobs/worker.ts';
-import { localEngine } from '../src/engine/run.ts';
+import { localEngine, type Engine } from '../src/engine/run.ts';
 import { NOW, seedVendor, setup } from './helpers.ts';
 
 type World = Awaited<ReturnType<typeof setup>>;
@@ -263,6 +263,15 @@ describe('deleting everything', () => {
   });
 });
 
+/** Fitting takes a while, and both summary cases ask the engine the same things. */
+const real = localEngine();
+const answers = new Map<string, Promise<any>>();
+const cached: Engine = (request) => {
+  const key = JSON.stringify(request);
+  if (!answers.has(key)) answers.set(key, real(request));
+  return answers.get(key)!;
+};
+
 describe('privacy settings', () => {
   const calm = { temperature: 5 };
   const hours = Array.from({ length: 24 }, () => ({ temp_c: calm.temperature, precip_mm: 0, wind_kph: 3, code: 0 }));
@@ -321,8 +330,7 @@ describe('privacy settings', () => {
 
   it.each([[true, 'llm'], [false, 'template']] as const)('with model summaries %s, a result’s summary comes from the %s', async (on, source) => {
     const llm = vi.fn(async () => 'The model has a range for this change.');
-    const real = localEngine();
-    const t = await setup({ engine: real, llm, draws: 100 });
+    const t = await setup({ engine: cached, llm, draws: 100 });
     await loadFixtures(t.app, { cookie: await t.cookie() });
     const brewery = readFixture('brewery-event');
     const base = `/api/vendors/${brewery.vendor.id}`;

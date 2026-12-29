@@ -15,7 +15,8 @@ describe('synthetic vendors', () => {
       const res = await call('GET', `/api/vendors/${first[i]!.vendorId}/stops?limit=1000`);
       expect(res.body.total).toBe(readFixture(slug).stops.length);
     }
-  });
+    // Hundreds of requests: about 4 seconds alone, and past the usual 5 when the other test files run beside it.
+  }, 30_000);
 
   // Part 6.3 thresholds: each vendor exists to exercise a different data state.
   it.each([
