@@ -26,6 +26,13 @@ export function modelRoutes(deps: AppDeps) {
     return { history, plan, current: await findCalibration(deps, vendor.id, historyHash(history)) };
   }
 
+  /** The stored figures, with the 12 coming weeks counted from today. */
+  function weeklySales(stored: ModelStatus['weekly_sales'] | undefined, today: string): ModelStatus['weekly_sales'] {
+    if (!stored) return null;
+    const last = stored.past.at(-1)?.week ?? '';
+    return { past: stored.past, next: stored.next.filter((w) => w.week >= today && w.week > last).slice(0, 12) };
+  }
+
   return new Hono()
     .get('/model', async (c) => {
       const vendor = await requireVendor(db, c);
@@ -47,6 +54,7 @@ export function modelRoutes(deps: AppDeps) {
         calibration: fitted ? { ...toCalibration(record!), status: plan.stale ? 'stale' : fitted.data_state } : null,
         regulars_estimate: fitted?.regulars ? { estimated: fitted.regulars.estimated, is_guess: true } : null,
         came_last_4_weeks: fitted?.regulars?.came_last_4_weeks ?? null,
+        weekly_sales: weeklySales(fitted?.weekly_sales, todayIn(vendor.timezone, now())),
         card_regulars: plan.card_regulars ?? null,
         limitations: fitted ? limitations(fitted.limitations) : [],
         assumptions: fitted?.assumptions ?? [],

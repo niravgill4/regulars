@@ -243,6 +243,7 @@ export function scenarioRoutes(deps: AppDeps) {
         stale_message: stale ? `Your last data is from ${last}; results may be out of date.` : null,
         baseline: row.baseline_forecast as Result['baseline'], scenario: row.scenario_forecast as Result['scenario'],
         delta: row.delta as Result['delta'],
+        better_share: details.better_share ?? null, weekly_distribution: details.weekly_distribution ?? null,
         by_location: (row.by_location as Result['by_location'])
           .map((l) => ({ ...l, name: names.get(l.location_id) ?? l.name })),
         regulars_estimate: details.regulars ? { estimated: details.regulars, is_guess: true } : null,

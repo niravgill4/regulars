@@ -9,7 +9,7 @@ from .calibration import STALE_AFTER_DAYS, Calibration, _simple_averages, shortf
 from .data import History, hours_between
 from .errors import InvalidChange, NotEnoughData
 from .model import WEEKDAYS, daypart, moved_value
-from .simulation import CARRYOVER, Move, Plan, PlannedSlot, _range, simulate, summarize
+from .simulation import CARRYOVER, Move, Plan, PlannedSlot, _range, simulate, summarize, widen
 
 __all__ = ["apply_changes", "moved_value", "plan_status", "run_scenario"]
 
@@ -17,6 +17,9 @@ DAY_NAMES = dict(zip(WEEKDAYS, ("Monday", "Tuesday", "Wednesday", "Thursday", "F
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 # Smaller differences than these read as no change in the location table.
 UNCHANGED_CENTS, UNCHANGED_ORDERS = 100, 0.1
+# Histogram bins: a round width, so that there are 24 to 40 of them.
+MIN_BINS, MAX_BINS = 24, 40
+ROUND_STEPS = (1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8)
 
 
 def _default_truck(history: History) -> str:
@@ -222,11 +225,41 @@ def plan_status(history: History, as_of: date, changes: list | None = None) -> d
     return out
 
 
-def _difference(before: np.ndarray, after: np.ndarray, widening: float, digits: int = 1) -> dict:
-    """Range of the paired difference of two (draws,) arrays, stretched like the forecasts."""
+def _stretched(before: np.ndarray, after: np.ndarray, widening: float) -> np.ndarray:
+    """The paired difference of two (draws,) arrays, stretched like the forecasts."""
     delta = after - before
     middle = np.median(delta)
-    delta = middle + widening * (delta - middle)
+    return middle + widening * (delta - middle)
+
+
+def _better_share(before: np.ndarray, after: np.ndarray, widening: float) -> float:
+    """Share of draws where the change sells more, from the same differences as the delta range.
+    A draw where the two sell the same counts half."""
+    delta = _stretched(before, after, widening)
+    won = np.where(after == before, 0.5, (delta > 0) + 0.5 * (delta == 0))
+    return round(float(won.mean()), 4)
+
+
+def _distribution(baseline: np.ndarray, scenario: np.ndarray) -> dict:
+    """Histograms of one week's sales over every draw and week, with the same bins for both."""
+    low = min(baseline.min(), scenario.min())
+    high = max(baseline.max(), scenario.max())
+    widths = (int(step * 10 ** power) for power in range(12) for step in ROUND_STEPS
+              if (step * 10 ** power).is_integer())
+    width = next(w for w in widths if high // w - low // w < MAX_BINS)
+    start = int(low // width) * width
+    bins = max(MIN_BINS, int(high // width - low // width) + 1)
+
+    def shares(values):
+        counts = np.bincount(((values.ravel() - start) // width).astype(int), minlength=bins)
+        return [round(float(c), 6) for c in counts / values.size]
+
+    return {"bin_cents": width, "start_cents": start, "baseline": shares(baseline), "scenario": shares(scenario)}
+
+
+def _difference(before: np.ndarray, after: np.ndarray, widening: float, digits: int = 1) -> dict:
+    """Range of the paired difference of two (draws,) arrays, stretched like the forecasts."""
+    delta = _stretched(before, after, widening)
     return {k: v + 0.0 for k, v in _range(delta, digits).items()}  # no minus zero
 
 
@@ -300,6 +333,10 @@ def run_scenario(history: History, calibration: Calibration, changes: list, week
         "stale_message": f"Your last data is from {last}; results may be out of date." if stale else None,
         "weeks": weeks, "draws": base["draws"], "seed": seed,
         "baseline": keep(base), "scenario": keep(scen), "delta": delta, "by_location": by_location,
+        "better_share": _better_share(before.revenue.mean(axis=1), after.revenue.mean(axis=1), widening)
+        if money else None,
+        "weekly_distribution": _distribution(widen(before.revenue, widening), widen(after.revenue, widening))
+        if money else None,
         "confidence": _confidence(history, notes),
         "assumptions": calibration.assumptions + extra, "assumption_values": values,
         "limitations": calibration.limitations, "calibration": calibration.record,

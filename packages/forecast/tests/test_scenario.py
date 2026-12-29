@@ -12,7 +12,8 @@ from conftest import AS_OF, fixture_request, truth
 from regulars_forecast import History, NotEnoughData, ParamSet, calibrate
 from regulars_forecast.params import Timeline, visit_probabilities
 from regulars_forecast.errors import InvalidChange
-from regulars_forecast.scenario import moved_value, plan_status, run_scenario
+from regulars_forecast.scenario import apply_changes, moved_value, plan_status, run_scenario
+from regulars_forecast.simulation import Plan, simulate, widen
 
 COPPER, TALL_PINE, NIGHT_MARKET = "Copper Hollow Brewhouse", "Tall Pine Brewing Taproom", "Mile High Night Market"
 NEW_ID = "99999999-9999-4999-8999-999999999999"
@@ -47,6 +48,53 @@ def test_no_changes_equals_the_baseline_exactly(brewery):
     assert out["delta"]["revenue_cents"] == zero and out["delta"]["stops"] == zero
     assert out["delta"]["retention"] == {"4": zero, "12": zero}
     assert all(row["effect"] == "unchanged" for row in out["by_location"].values())
+
+
+def test_better_share_counts_the_paired_draws_behind_the_difference(histories, calibrations, brewery):
+    h, run = brewery
+    cal = calibrations["brewery-event"]
+    changes = [{"type": "change_prices", "percent": 3}]
+    out = run(changes)
+    plan = Plan.current(h, AS_OF)
+    sides = [simulate(h, cal.params, p, weeks=12, seed=cal.seed).revenue.mean(axis=1)
+             for p in (plan, apply_changes(h, plan, changes)[0])]
+    raw = sides[1] - sides[0]
+    # Stretched about the median like the published range, so the two always agree.
+    delta = np.median(raw) + cal.range_widening * (raw - np.median(raw))
+    expected = np.where(raw == 0, 0.5, (delta > 0) + 0.5 * (delta == 0)).mean()
+    assert out["better_share"] == round(float(expected), 4) and 0 <= out["better_share"] <= 1
+    assert run([])["better_share"] == 0.5
+
+
+@pytest.mark.parametrize("changes", [[], [{"type": "change_prices", "percent": 100}],
+                                     [{"type": "change_prices", "percent": -50}]])
+def test_weekly_distribution_holds_the_draws_behind_the_typical_week(brewery, changes):
+    _, run = brewery
+    out = run(changes)
+    d = out["weekly_distribution"]
+    assert 24 <= len(d["baseline"]) == len(d["scenario"]) <= 40
+    width, start = d["bin_cents"], d["start_cents"]
+    step = width / 10 ** (len(str(width)) - 1)
+    assert step in (1, 1.2, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8) and start % width == 0 and start >= 0
+    edges = start + width * np.arange(len(d["baseline"]) + 1)
+    for side in ("baseline", "scenario"):
+        share = np.array(d[side])
+        assert share.sum() == pytest.approx(1, abs=1e-4)
+        reached = np.cumsum(share)
+        for quantile, value in zip((0.1, 0.5, 0.9), out[side]["weekly"]["revenue_cents"].values()):
+            # The bin where the running total passes the quantile holds the published figure.
+            i = int(np.searchsorted(reached, quantile))
+            assert edges[i] - width <= value <= edges[i + 1] + width
+
+
+def test_no_sales_figures_means_no_share_or_distribution():
+    request = fixture_request("brewery-event")
+    for stop in request["stops"]:
+        stop["gross_sales_cents"] = None
+    history = History.from_dict(request)
+    cal = calibrate(history, as_of=AS_OF, seed=7, draws=100)
+    out = run_scenario(history, cal, [{"type": "change_prices", "percent": 10}], weeks=4, as_of=AS_OF)
+    assert out["better_share"] is None and out["weekly_distribution"] is None
 
 
 def test_same_request_gives_the_same_numbers(brewery):

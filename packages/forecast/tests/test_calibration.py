@@ -6,6 +6,7 @@ Tolerances were chosen before the first fit:
 - ratio between two locations: within 15%
 Daily order noise is about 13% per stop, so a fit on ~100 stops should do this.
 """
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
@@ -15,6 +16,7 @@ from scipy.optimize import minimize
 from conftest import AS_OF, fixture_request, truth
 from regulars_forecast import History, NotEnoughData, ParamSet, calibrate, expected_orders, forecast
 from regulars_forecast import fit, share_standard_errors
+from regulars_forecast.simulation import Plan, simulate, widen
 
 FULL = ["office-lunch", "brewery-event"]
 
@@ -249,3 +251,56 @@ def test_forecast_gives_ranges_and_its_accuracy_record(histories, calibrations):
     assert out["calibration"]["mape_revenue"] == calibrations["brewery-event"].record["mape_revenue"]
     assert out["draws"] == 500 and out["assumptions"]
     assert set(out["retention"]) == {"4", "12"}
+
+
+@pytest.mark.parametrize("slug", ["office-lunch", "brewery-event"])
+def test_past_weeks_are_the_backtest_behind_the_coverage_figure(histories, calibrations, slug):
+    record, past = calibrations[slug].record, calibrations[slug].weekly_sales["past"]
+    assert len(past) == record["holdout_weeks"]
+    inside = sum(w["p10"] <= w["actual_cents"] <= w["p90"] for w in past)
+    assert inside == pytest.approx(record["coverage_p10_p90"] * record["holdout_weeks"], abs=1e-3)
+    errors = [abs(w["p50"] - w["actual_cents"]) / w["actual_cents"] for w in past if w["actual_cents"]]
+    assert np.mean(errors) == pytest.approx(record["mape_revenue"], abs=1e-3)
+    weeks = [date.fromisoformat(w["week"]) for w in past]
+    assert all(d.weekday() == 0 for d in weeks)
+    assert all((b - a).days == 7 for a, b in zip(weeks, weeks[1:]))
+    # The backtest scores 7 day blocks ending at the latest stop, each named by the Monday in it.
+    stops = histories[slug].run_stops
+    for i, (w, monday) in enumerate(zip(past, weeks)):
+        end = stops[-1].date - timedelta(weeks=len(past) - 1 - i)
+        assert 0 <= (end - monday).days < 7
+        assert w["actual_cents"] == sum(s.gross_sales_cents for s in stops if 0 <= (end - s.date).days < 7)
+
+
+def test_next_weeks_are_the_forecast_of_the_current_schedule(histories, calibrations):
+    c, h = calibrations["brewery-event"], histories["brewery-event"]
+    upcoming = c.weekly_sales["next"]
+    assert upcoming[0]["week"] == "2026-12-28" and date.fromisoformat(upcoming[-1]["week"]).weekday() == 0
+    assert len(upcoming) >= 12
+    out = simulate(h, c.params, Plan.current(h, AS_OF), weeks=12, seed=c.seed)
+    revenue = widen(out.revenue, c.range_widening)
+    for i, week in enumerate(upcoming[:12]):
+        expected = np.percentile(revenue[:, i], [10, 50, 90])
+        assert [week["p10"], week["p50"], week["p90"]] == [round(float(v)) for v in expected]
+
+
+def test_next_weeks_start_on_a_monday_and_use_the_same_draws_from_any_day(histories, calibrations):
+    c, h = calibrations["brewery-event"], histories["brewery-event"]
+    plan = Plan.current(h, date(2026, 12, 31))  # a Thursday
+    late = replace(plan, slots=tuple(s for s in plan.slots if s.weekday >= 3))  # Thursday to Sunday
+    out = simulate(h, c.params, late, weeks=3, seed=c.seed)
+    # The days before the first Monday are left out, so each calendar week is the next block.
+    assert out.first_monday == date(2027, 1, 4) and late.slots
+    assert np.array_equal(out.monday_revenue[:, :2], out.revenue[:, 1:])
+
+
+def test_no_sales_figures_means_no_weekly_sales():
+    request = fixture_request("office-lunch")
+    for stop in request["stops"]:
+        stop["gross_sales_cents"] = None
+    c = calibrate(History.from_dict(request), as_of=AS_OF, seed=7, draws=100)
+    assert c.weekly_sales is None and c.to_dict()["weekly_sales"] is None
+
+
+def test_learning_has_no_weekly_sales(calibrations):
+    assert calibrations["route-rotating"].to_dict()["weekly_sales"] is None

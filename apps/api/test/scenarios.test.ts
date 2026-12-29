@@ -110,6 +110,26 @@ describe('a what-if from draft to result', () => {
     expect(result.narrative.text).toContain('most likely');
   });
 
+  it('gives the share of simulations that do better and the spread of a week, and null for older results', async () => {
+    const { body: result } = await w.call('GET', `${path}/result`);
+    expect(result.better_share).toBeGreaterThanOrEqual(0);
+    expect(result.better_share).toBeLessThan(0.5); // The most likely difference is a loss.
+    const { bin_cents, start_cents, baseline, scenario } = result.weekly_distribution;
+    expect(bin_cents).toBeGreaterThan(0);
+    expect(start_cents % bin_cents).toBe(0);
+    expect(baseline.length).toBeGreaterThanOrEqual(24);
+    expect(baseline.length).toBeLessThanOrEqual(40);
+    expect(scenario).toHaveLength(baseline.length);
+    for (const shares of [baseline, scenario]) expect(shares.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(1, 4);
+
+    const [row] = await w.db.select().from(results);
+    const { better_share: _, weekly_distribution: __, ...older } = row!.details as Record<string, unknown>;
+    await w.db.update(results).set({ details: older });
+    const read = (await w.call('GET', `${path}/result`)).body;
+    expect([read.better_share, read.weekly_distribution]).toEqual([null, null]);
+    await w.db.update(results).set({ details: row!.details });
+  });
+
   it('stores what is needed to run it again', async () => {
     const [row] = await w.db.select().from(results);
     const [record] = await w.db.select().from(calibrationRecords).where(eq(calibrationRecords.id, row!.calibration_snapshot_id));
@@ -174,6 +194,7 @@ describe('the model status', () => {
     const w = await world();
     const before = (await w.call('GET', `${base}/model`)).body;
     expect([before.up_to_date, before.calibration, before.data_state]).toEqual([false, null, null]);
+    expect(before.weekly_sales).toBeNull();
     const id = randomUUID();
     expect((await w.call('POST', `${base}/model/refresh`, { id })).status).toBe(202);
     expect((await w.call('GET', `${base}/model`)).body.run.status).toBe('queued');
@@ -184,6 +205,13 @@ describe('the model status', () => {
     expect(after.calibration.status).toBe(after.data_state);
     expect(after.regulars_estimate.is_guess).toBe(true);
     expect(after.simple_averages.stops).toBeGreaterThan(20);
+    const { past, next } = after.weekly_sales;
+    expect(past).toHaveLength(after.calibration.holdout_weeks);
+    expect(past.filter((w: any) => w.p10 <= w.actual_cents && w.actual_cents <= w.p90))
+      .toHaveLength(Math.round(after.calibration.coverage_p10_p90 * after.calibration.holdout_weeks));
+    // 2026-12-29 is a Tuesday, so the coming weeks start the Monday after.
+    expect(next.map((w: any) => w.week)).toEqual(Array.from({ length: 12 },
+      (_, i) => new Date(Date.parse('2027-01-04T00:00Z') + i * 7 * 86_400_000).toISOString().slice(0, 10)));
     expect((await w.call('POST', `${base}/model/refresh`, { id: randomUUID() })).status).toBe(200);
 
     const stop = brewery.stops.at(-1)!;
@@ -193,10 +221,37 @@ describe('the model status', () => {
     expect(changed.calibration).not.toBeNull();
   });
 
+  it('shows 12 weeks from today when the calibration is a few weeks old', async () => {
+    const w = await world();
+    await w.call('POST', `${base}/model/refresh`, { id: randomUUID() });
+    await w.drain();
+    w.clock.now = new Date('2027-01-19T12:00:00Z');
+    const { next } = (await w.call('GET', `${base}/model`)).body.weekly_sales;
+    expect([next.length, next[0].week]).toEqual([12, '2027-01-25']);
+  });
+
+  it('counts a calibration stored without weekly sales as out of date, and fits again', async () => {
+    const w = await world();
+    await w.call('POST', `${base}/model/refresh`, { id: randomUUID() });
+    await w.drain();
+    const [row] = await w.db.select().from(calibrationRecords);
+    const { weekly_sales: _, ...older } = row!.engine_output as Record<string, unknown>;
+    await w.db.update(calibrationRecords).set({ engine_output: older });
+    const stale = (await w.call('GET', `${base}/model`)).body;
+    expect([stale.up_to_date, stale.weekly_sales]).toEqual([false, null]);
+    expect(stale.calibration).not.toBeNull();
+    expect((await w.call('POST', `${base}/model/refresh`, { id: randomUUID() })).status).toBe(202);
+    await w.drain();
+    const fresh = (await w.call('GET', `${base}/model`)).body;
+    expect(fresh.up_to_date).toBe(true);
+    expect(fresh.weekly_sales.next).toHaveLength(12);
+  });
+
   it('shows what is missing while learning, and refuses to forecast', async () => {
     const w = await world();
     const model = (await w.call('GET', `${route}/model`)).body;
     expect([model.data_state, model.calibration, model.regulars_estimate]).toEqual(['learning', null, null]);
+    expect(model.weekly_sales).toBeNull();
     expect(model.missing).toEqual({ weeks: 2, stops: 6 });
     expect(model.simple_averages.revenue_per_stop_cents).toBeGreaterThan(0);
 
