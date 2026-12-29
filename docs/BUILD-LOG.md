@@ -137,3 +137,12 @@ Backtest, seed 7, last 8 weeks held out:
 - Settings could not change the truck's name, timezone or currency before. It can now, and it takes the most orders an hour.
 - Checked by eye with three plans run on the real engine over the brewery fixture, and by browser tests at 320, 375 and 1280 px with axe.
 - Not checked: Safari, Firefox, a real phone, a screen reader.
+
+## Phase 7 screens: export, delete and privacy, 2026-12-29
+| Part | Model |
+|---|---|
+| Settings screens and their tests | Claude Opus 5.6, medium effort |
+
+- Deleting lists what will go, with counts, and offers a copy first. The device is only cleared once the server has said yes.
+- Card visits moved from Data to Privacy.
+- Browser tests use a stand-in for the account endpoints, at 320, 375 and 1280 px with axe.
