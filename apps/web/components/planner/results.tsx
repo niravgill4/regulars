@@ -13,7 +13,7 @@ import { Curve } from './curve';
 /** One color for the whole range, and only when all of it is on one side of zero. */
 export const lean = ({ p10, p90 }: Range) => (Math.round(p10 / 100) >= 0 && p90 > 0 ? 'text-gain' : Math.round(p90 / 100) <= 0 && p10 < 0 ? 'text-loss' : '');
 
-const beats = (share: number) => (share >= 0.98 ? <>in <b>nearly every</b> model run</> : share <= 0.02 ? <>in <b>almost no</b> model run</> : <>in <b>{Math.round(share * 100)} of 100</b> model runs</>);
+export const beats = (share: number) => (share >= 0.98 ? <>in <b>nearly every</b> model run</> : share <= 0.02 ? <>in <b>almost no</b> model run</> : <>in <b>{Math.round(share * 100)} of 100</b> model runs</>);
 
 /** What the model expects from a plan. Always ranges, with its record and what it can't know. */
 export function Results({ result: r }: { result: Result }) {

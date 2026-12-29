@@ -147,6 +147,8 @@ test('cancelled stops, a second visit the same day, and unsaved work', async ({ 
 test('the back button closes a sheet and stays on the page', async ({ page }) => {
   await setUp(page);
   await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  // The page shows a few milliseconds before the address changes. No person is that fast, but a test is.
+  await expect(page).toHaveURL(/sales/);
   await page.getByRole('button', { name: 'Log sales' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();

@@ -50,6 +50,22 @@ beforeEach(async () => {
   await store.reload();
 });
 
+test('truck details change on the phone at once and reach the server, new trucks too', async () => {
+  await setUp();
+  const second = '33333333-3333-4333-8333-333333333333';
+  net.mode = 'down';
+  await store.saveTruck(TRUCK, false, { name: 'Taco Sur', capacity_per_hour: 60 });
+  await store.saveTruck(second, true, { name: 'Second', capacity_per_hour: null });
+  await store.saveVendor({ currency: 'CAD' });
+  expect(store.state.trucks.map((t) => t.name)).toEqual(['Taco Sur', 'Second']);
+  expect(store.state.vendor!.currency).toBe('CAD');
+  net.mode = 'up';
+  await store.sync();
+  const trucks = (await api.send('GET', `/api/vendors/${VENDOR}/trucks`, undefined, { cookie: ana })).body.items as { name: string; capacity_per_hour: number | null }[];
+  expect(trucks.map((t) => [t.name, t.capacity_per_hour]).sort()).toEqual([['Second', null], ['Taco Sur', 60]]);
+  expect((await api.send('GET', `/api/vendors/${VENDOR}`, undefined, { cookie: ana })).body).toMatchObject({ currency: 'CAD', timezone: 'America/Chicago' });
+});
+
 test('setup and a week of stops made offline all arrive once online', async () => {
   net.mode = 'down';
   const place = await setUp();

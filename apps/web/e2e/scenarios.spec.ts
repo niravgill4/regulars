@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './town';
 import { setUp, synced } from './helpers';
-import { logHistory, whatIf, type WhatIf } from './what-if-server';
+import { addPlans, logHistory, PLANS, whatIf, type WhatIf } from './what-if-server';
 
 async function ready(page: Page, start: Partial<WhatIf> = {}) {
   await setUp(page);
@@ -158,4 +158,69 @@ test('the map: pick a location, choose the weeks, play them back', async ({ page
   await expect(panel).toHaveCount(0);
   await time.getByRole('button', { name: 'Play your log week by week' }).click();
   await expect(time.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
+/** What one plan says in one row: a table cell on a desktop, a line of the row's block on a phone. */
+const answer = async (page: Page, row: string, plan: string, isMobile: boolean) => {
+  if (isMobile) return page.locator('main div').filter({ has: page.getByRole('heading', { name: row, exact: true }) }).last().locator('dl > div').filter({ hasText: plan }).locator('dd');
+  const heads = await page.getByRole('columnheader').allInnerTexts();
+  return page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: row, exact: true }) }).getByRole('cell').nth(heads.findIndex((h) => h.includes(plan)));
+};
+
+test('compare plans side by side: what differs, which leads, swap one and run one', async ({ page, isMobile }) => {
+  const server = await ready(page);
+  addPlans(server);
+  await page.reload();
+  await page.getByRole('region', { name: 'Saved plans' }).getByRole('link', { name: 'Compare' }).click();
+  await expect(page.getByRole('heading', { name: 'Compare plans' })).toBeVisible();
+  await expect(page.getByText(`“${PLANS.sunday}” comes out ahead.`, { exact: false })).toBeVisible();
+  await expect(await answer(page, 'Change in weekly sales', PLANS.sunday, isMobile)).toContainText('+$300 to +$710');
+  await expect(await answer(page, 'Change in weekly sales', PLANS.thursday, isMobile)).toContainText('−$900 to −$410');
+  await expect(await answer(page, 'Thursday', PLANS.thursday, isMobile)).toContainText('Stay home');
+  await expect(await answer(page, 'Thursday', PLANS.move, isMobile)).toContainText('Office Park');
+  await expect(await answer(page, 'Thursday', PLANS.sunday, isMobile)).toContainText('Same as now');
+  await expect(await answer(page, 'Prices', PLANS.thursday, isMobile)).toContainText('Up 10%');
+  await expect(page.getByText('This is not financial, legal, or business advice.')).toBeVisible();
+  await expect(page.getByText('run at different times')).toHaveCount(0);
+
+  // Three at most. Taking one out makes room, and the choice survives a reload.
+  const add = page.getByRole('combobox', { name: 'Add a plan' });
+  await expect(add).toBeDisabled();
+  await button(page, `Take “${PLANS.move}” out`).click();
+  await add.selectOption({ label: `${PLANS.draft} (not run yet)` });
+  await expect(page.getByText('No forecast yet.')).toBeVisible();
+  await page.reload();
+  await button(page, 'Run forecast').click();
+  await expect(page.getByText('Simulating 12 weeks, 500 times.')).toBeVisible();
+  await expect(await answer(page, 'Change in weekly sales', PLANS.draft, isMobile)).toContainText('−$180 to +$60', { timeout: 15_000 });
+
+  await page.getByRole('main').getByRole('link', { name: PLANS.sunday }).first().click();
+  await expect(change(page).getByText('+$300 to +$710')).toBeVisible();
+});
+
+test('compare says when runs can’t be compared evenly, and when something is missing', async ({ page }) => {
+  const server = await ready(page);
+  await page.goto('/planner/compare');
+  await expect(page.getByRole('link', { name: 'Make a plan' })).toBeVisible();
+  addPlans(server);
+  const other = { p10: 100000, p50: 150000, p90: 200000 };
+  server.byName[PLANS.move] = { baseline: { weekly: { revenue_cents: other, stops: other, orders: null, regular_visits: null, unmet_revenue_cents: null }, retention: { '4': null, '12': null } } };
+  await page.goto('/planner/compare?with=' + [...server.scenarios.slice(0, 3).map((s) => s.id), crypto.randomUUID()].join());
+  await expect(page.getByText('One of these plans was deleted')).toBeVisible();
+  await expect(page.getByText('These plans were run at different times.')).toBeVisible();
+  const before = server.sent.length;
+  await button(page, 'Run them all again').click();
+  await expect.poll(() => server.sent.slice(before).filter((s) => s.path.endsWith('/run')).length).toBe(3);
+
+  await page.goto('/planner/compare?with=' + server.scenarios[0]!.id);
+  server.refuse['/result'] = 'down';
+  await expect(change(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Couldn’t load its forecast.')).toBeVisible({ timeout: 15_000 });
+  server.refuse = {};
+  await button(page, 'Try again').click();
+  await expect(page.getByText('+$300 to +$710').first()).toBeVisible();
+  server.refuse = { '/scenarios': 'down' };
+  await page.reload();
+  await expect(page.getByText('Couldn’t load your saved plans.')).toBeVisible();
 });

@@ -9,6 +9,7 @@ Next.js. Pages are in `app/`, shared pieces in `components/`, and everything tha
 - `lib/summary.ts` has the weekly totals and the learning state, counted on the device so it works offline. Basic, Ready and Stale come from `/model`.
 - `components/map/` is the home screen: the MapLibre map, its style, the columns and truck (`shapes.ts`), the timeline and the two panels. `e2e/town.ts` serves made-up tiles to the tests.
 - `components/planner/` is the week board, its map and the results. The rules are in `use-planner.ts` and `lib/scenarios.ts`. `/planner?try=<location id>` opens it with that location to place.
+- `components/compare/` puts up to three saved plans beside today's week, at `/planner/compare?with=<ids>`. The rules are in `lib/compare.ts` and `use-compare.ts`; `rows.tsx` makes the rows once, and the table and the phone's blocks both draw them.
 - `components/analytics/` has the weekly chart and the patterns below it.
 - `components/scenario-provider.tsx` holds everything about plans that comes from the server (the API calls them scenarios) and follows runs from any screen.
 - `app/sw.js/route.ts` is the service worker. It stores the app, never the owner's data. Add new pages to its `PAGES` list.

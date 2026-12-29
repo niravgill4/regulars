@@ -1,7 +1,9 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Scenario } from '@regulars/contracts';
+import { compareFrom } from '@/lib/compare';
 import { formatDate } from '@/lib/dates';
 import { isGoing, moneyFormat, rangeText } from '@/lib/scenarios';
 import { ModelStatusBlock } from '../model-status';
@@ -9,7 +11,7 @@ import { useScenarios } from '../scenario-provider';
 import { useRegulars } from '../store-provider';
 import { SyncNotice } from '../sync-notice';
 import { useToast } from '../toast';
-import { Button, Field, FieldError, Notice } from '../ui';
+import { Button, buttonClass, Field, FieldError, Notice } from '../ui';
 import { lean, Results, ResultsSkeleton } from './results';
 import type { Planner } from './use-planner';
 
@@ -36,7 +38,7 @@ export function Side({ planner: p }: { planner: Planner }) {
       {s && !p.edited && <Manage key={s.id} scenario={s} planner={p} />}
       {!scenarios && failed && <Notice title="Couldn’t load your saved plans." actions={<Button kind="quiet" onClick={() => void load()}>Try again</Button>}>They’re kept on the server, so this needs a connection.</Notice>}
       {scenarios && scenarios.length > 0 && (
-        <section aria-labelledby="saved"><h2 id="saved" className="text-lead">Saved plans</h2><ul className="mt-1 divide-y divide-line border-y border-line">{scenarios.map((x) => <li key={x.id}><Saved scenario={x} open={x.id === p.id} /></li>)}</ul></section>
+        <section aria-labelledby="saved"><div className="flex items-baseline justify-between gap-4"><h2 id="saved" className="text-lead">Saved plans</h2>{scenarios.length > 1 && <Link href="/planner/compare" className={buttonClass('text')}>Compare</Link>}</div><ul className="mt-1 divide-y divide-line border-y border-line">{scenarios.map((x) => <li key={x.id}><Saved scenario={x} open={x.id === p.id} /></li>)}</ul></section>
       )}
     </div>
   );
@@ -90,7 +92,7 @@ function Saved({ scenario: s, open }: { scenario: Scenario; open: boolean }) {
 
 /** What else can be done with the plan on the board: a better name, another run, or the bin. */
 function Manage({ scenario: s, planner: p }: { scenario: Scenario; planner: Planner }) {
-  const { save, remove, run } = useScenarios();
+  const { save, remove, run, scenarios } = useScenarios();
   const toast = useToast();
   const [open, setOpen] = useState<'name' | 'delete' | null>(null);
   const [name, setName] = useState(s.name);
@@ -119,6 +121,7 @@ function Manage({ scenario: s, planner: p }: { scenario: Scenario; planner: Plan
   }
   return (
     <div role="group" aria-label="This plan" className="flex flex-wrap gap-x-5">
+      {s.status === 'done' && (scenarios?.length ?? 0) > 1 && <Link href={compareFrom(s.id, scenarios!)} className={buttonClass('text')}>Compare</Link>}
       <Button kind="text" onClick={() => setOpen('name')}>Rename</Button>
       {s.status === 'done' && <Button kind="text" disabled={busy} onClick={() => void during(() => run(s.id))}>Run again</Button>}
       {!isGoing(s) && <Button kind="text" onClick={() => setOpen('delete')}>Delete</Button>}
