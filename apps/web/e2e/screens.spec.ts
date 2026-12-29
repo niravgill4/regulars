@@ -3,7 +3,7 @@
 import { expect, test } from './town';
 import { checkAt, SIZES } from './checks';
 import { fillStop, logged, newEmail, setUp, signIn, synced } from './helpers';
-import { logHistory, whatIf } from './what-if-server';
+import { addPlans, logHistory, whatIf } from './what-if-server';
 
 test.skip(({ isMobile }) => isMobile, 'sets its own sizes');
 test.setTimeout(90_000);
@@ -77,6 +77,12 @@ test('map, sales, sheets, planner, analytics and settings', async ({ page }) => 
   await check(page, 'settings');
   await page.getByRole('button', { name: /Riverside/ }).click();
   await check(page, 'edit-location');
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit truck' }).click();
+  await sheet.getByRole('button', { name: 'Add another truck' }).click();
+  await sheet.getByLabel('Most orders').first().fill('lots');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await check(page, 'edit-truck-errors');
 });
 
 test('loading and unreachable', async ({ page }) => {
@@ -145,6 +151,18 @@ test('forecasts', async ({ page }) => {
   await page.getByText('What it assumes').click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await check(page, 'planner-results');
+  await page.goto('/planner/compare');
+  await expect(page.getByRole('heading', { name: 'Where the change comes from' })).toBeVisible();
+  await check(page, 'compare-one');
+  addPlans(server);
+  await page.goto('/planner/compare');
+  await expect(page.getByText('comes out ahead', { exact: false })).toBeVisible();
+  await check(page, 'compare');
+  await page.goto('/planner/compare?with=' + [server.scenarios[0]!, server.scenarios[3]!].map((s) => s.id).join());
+  await expect(page.getByText('No forecast yet.')).toBeVisible();
+  await check(page, 'compare-not-run');
+  await page.goto(`/planner?id=${server.scenarios.at(-1)!.id}`);
+  await expect(page.getByRole('heading', { name: 'Change in weekly sales' })).toBeVisible();
   // Large figures, and nothing that needs order counts or a second location.
   server.result = {
     delta: { revenue_cents: { p10: -1234500, p50: -98700, p90: 1100200 }, stops: { p10: 0, p50: 0, p90: 0 }, orders: null, regular_visits: null, retention: { '4': null, '12': null } },
@@ -153,6 +171,11 @@ test('forecasts', async ({ page }) => {
   await page.reload();
   await expect(page.getByText('results may be out of date', { exact: false })).toBeVisible();
   await check(page, 'planner-results-sparse');
+  server.byName = {};
+  await page.goto('/planner/compare');
+  await expect(page.getByText('results may be out of date', { exact: false })).toBeVisible();
+  await check(page, 'compare-sparse');
+  await page.goto(`/planner?id=${server.scenarios.at(-1)!.id}`);
   server.refuse['/result'] = 'down';
   await page.reload();
   await expect(page.getByText('Couldn’t load the results.')).toBeVisible();

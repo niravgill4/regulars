@@ -126,11 +126,24 @@ Backtest, seed 7, last 8 weeks held out:
 - Left out: a dark version, and copying a plan (changing a finished plan already makes a new one).
 - Results stored before this change have no likelihood curve until they are run again. The model refits once by itself.
 
+## Phase 7 screens: comparing plans, 2026-12-29
+| Part | Model |
+|---|---|
+| Compare page, editing the truck, tests | Claude Opus 5.6, medium effort |
+
+- The curves of every plan stand on one scale of weekly sales, with today's week drawn through them.
+- The sentence at the top only calls a plan ahead when the low end of its change is above the high end of every other plan. The API has no paired figure between two plans, so an overlap is reported as open.
+- Each run also simulates today's week. When those differ between plans, the page says so and offers to run them all again.
+- Settings could not change the truck's name, timezone or currency before. It can now, and it takes the most orders an hour.
+- Checked by eye with three plans run on the real engine over the brewery fixture, and by browser tests at 320, 375 and 1280 px with axe.
+- Not checked: Safari, Firefox, a real phone, a screen reader.
+
 ## Export, delete and privacy (Phase 7, API half), 2026-12-29
 | Part | Model |
 |---|---|
 | Account export, deletion, privacy settings, tests, `PRIVACY.md` | Claude Sonnet 5.6, high effort |
 
 - Tests written first. Deletion was only ever run on made-up data in an in-memory database.
-- The screens come with the Compare view, in their own change.
+- Reviewed by a second Claude agent, which found four defects; they are fixed, each with a test.
+- The screens for these come in their own change.
 - Not checked: a download or a deletion on the hosted app, which is not deployed yet.

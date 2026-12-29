@@ -41,10 +41,14 @@ export type WhatIf = {
   refuse: Record<string, { status: number; code: string; message: string; fields?: Record<string, string> } | 'down'>;
   scenarios: Scenario[];
   sent: { method: string; path: string; body: unknown }[];
+  /** What one plan's result says, by the plan's name. Goes over `result`. */
+  byName: Record<string, Partial<Result>>;
+  /** Puts a saved plan on the server. Place 0 is where Thursdays are spent now, place 1 is Office Park on Tuesdays. */
+  add: (name: string, changes: (places: string[]) => ScenarioChange[], status?: 'done' | 'draft') => Scenario;
 };
 
 export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<WhatIf> {
-  const state: WhatIf = { ends: 'done', model: {}, result: {}, refuse: {}, scenarios: [], sent: [], ...start };
+  const state: WhatIf = { ends: 'done', model: {}, result: {}, refuse: {}, scenarios: [], sent: [], byName: {}, add: () => { throw new Error('not ready'); }, ...start };
   const polls = new Map<string, number>();
   const vendor = await page.evaluate(async () => ((await (await fetch('/api/vendors')).json()) as { items: { id: string }[] }).items[0]!.id);
   const locations = async () => page.evaluate(async (v) => ((await (await fetch(`/api/vendors/${v}/locations`)).json()) as { items: { id: string; name: string }[] }).items, vendor);
@@ -74,8 +78,18 @@ export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<W
     assumptions: ['Between 60% and 90% of the regulars at the old stop follow you to the new one.', 'Prices stay as they are.'],
     narrative: { source: 'template', text: 'Moving Thursday could change weekly sales by −$180 to +$60, most likely −$40.\n\nRiverside loses what it sold on Thursdays, and most of that moves to the new stop.' },
     disclaimer: 'Regulars gives estimates based on your own records and a simplified model of customer behavior. Results are ranges, not promises, and can be wrong, especially for new locations or changes outside your past experience. This is not financial, legal, or business advice. Check changes against your own judgment, permits, and local rules before acting.',
-    ...state.result,
+    ...state.result, ...state.byName[s.name],
   });
+
+  const make = (id: string, title: string, changes: ScenarioChange[]): Scenario => ({
+    id, vendor_id: vendor, name: title, changes, summary: changes.map(say), status: 'draft', run: null, result_id: null, headline: null, created_at: '2026-12-29T00:00:00Z', updated_at: '2026-12-29T00:00:00Z',
+  });
+  state.add = (title, changes, status = 'done') => {
+    const s = make(crypto.randomUUID(), title, changes(places.map((p) => p.id)));
+    if (status === 'done') Object.assign(s, { status, run: run('done', 'Done.'), result_id: crypto.randomUUID(), headline: { revenue_cents: state.byName[title]?.delta?.revenue_cents ?? r(-18000, -4000, 6000), regular_visits: null, confidence: 'low' } });
+    state.scenarios.unshift(s);
+    return s;
+  };
 
   const answer = async (route: Route) => {
     const request = route.request();
@@ -96,9 +110,6 @@ export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<W
     if (path === '/model/refresh') return send(run('queued', 'Reading your newest stops.'), 202);
     if (path === '/scenarios/preview') return send({ summary: body!.changes.map(say), slots, confidence: { level: 'low', reasons: ['Office Park has too few stops to know well.'] }, missing: { weeks: 0, stops: 0 } });
     if (path === '/scenarios' && method === 'GET') return send({ items: state.scenarios });
-    const make = (id: string, title: string, changes: ScenarioChange[]): Scenario => ({
-      id, vendor_id: vendor, name: title, changes, summary: changes.map(say), status: 'draft', run: null, result_id: null, headline: null, created_at: '2026-12-29T00:00:00Z', updated_at: '2026-12-29T00:00:00Z',
-    });
     if (path === '/scenarios') { const s = make(body!.id, body!.name, body!.changes); state.scenarios.unshift(s); return send(s, 201); }
 
     const [, , id, action] = path.split('/');
@@ -144,4 +155,15 @@ export async function logHistory(page: Page) {
       }
     }
   });
+}
+
+const change = (sales: Range): Partial<Result> => ({ delta: { revenue_cents: sales, stops: r(0, 0, 0), orders: r(-3, -1, 1), regular_visits: r(-3, -1, 1), retention: { '4': r(-0.08, -0.04, 0), '12': r(-0.1, -0.05, 0) } } });
+/** Four saved plans, one of them never run: a clear winner, a loser, a long name. */
+export const PLANS = { sunday: 'Extra Sunday at Office Park', thursday: 'Thursday off and prices up on every single day of the week', move: 'Thursday at Office Park', draft: 'Not tried yet' };
+export function addPlans(server: WhatIf) {
+  server.byName = { [PLANS.sunday]: { ...change(r(30000, 52000, 71000)), better_share: 0.99 }, [PLANS.thursday]: { ...change(r(-90000, -70000, -41000)), better_share: 0.01, confidence: { level: 'normal', reasons: [] } } };
+  server.add(PLANS.draft, () => [{ type: 'change_prices', percent: 5 }], 'draft');
+  server.add(PLANS.move, ([thursdays, office]) => [{ type: 'move_stop', from_location: thursdays!, to_location: office!, weekday: 'Thu' }]);
+  server.add(PLANS.thursday, ([thursdays]) => [{ type: 'drop_stop', location_id: thursdays!, weekday: 'Thu' }, { type: 'change_prices', percent: 10 }, { type: 'skip_weather_days', threshold_mm: 5 }]);
+  server.add(PLANS.sunday, ([, office]) => [{ type: 'add_stop', location_id: office!, weekday: 'Sun', start: '11:00', end: '15:00' }]);
 }

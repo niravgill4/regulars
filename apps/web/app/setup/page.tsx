@@ -7,6 +7,7 @@ import { Task } from '@/components/front';
 import { useLocationForm } from '@/components/location-form';
 import { LogSheet } from '@/components/log-sheet';
 import { useOnline, useRegulars, useStore } from '@/components/store-provider';
+import { CurrencyField, TimezoneField } from '@/components/truck-fields';
 import { Button, Field, Notice, Skeleton } from '@/components/ui';
 import { formatTime } from '@/lib/dates';
 import { LOCATION_TYPES } from '@/lib/words';
@@ -50,8 +51,6 @@ function TruckStep({ onDone }: { onDone: () => void }) {
   const [currency, setCurrency] = useState(() => CURRENCY_BY_ZONE.find(([zone]) => zone.test(here))?.[1] ?? 'USD');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const zones = [...new Set([here, ...Intl.supportedValuesOf('timeZone')])].sort();
-  const money = new Intl.DisplayNames(undefined, { type: 'currency' });
 
   async function save(skipping: boolean) {
     const given = names.map((n) => n.trim()).filter(Boolean);
@@ -71,12 +70,8 @@ function TruckStep({ onDone }: { onDone: () => void }) {
         ))}
         {names.length < 3 && names[0]!.trim() && <Button kind="text" onClick={() => setNames([...names, ''])}><Plus aria-hidden size={20} strokeWidth={stroke} />Add another truck</Button>}
       </div>
-      <Field label="Timezone" hint="We set this from your device.">
-        {(p) => <select {...p} className="field" value={timezone} onChange={(e) => setTimezone(e.target.value)}>{zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select>}
-      </Field>
-      <Field label="Currency">
-        {(p) => <select {...p} className="field" value={currency} onChange={(e) => setCurrency(e.target.value)}>{Intl.supportedValuesOf('currency').map((c) => <option key={c} value={c}>{c}, {money.of(c)}</option>)}</select>}
-      </Field>
+      <TimezoneField value={timezone} onChange={setTimezone} hint="We set this from your device." />
+      <CurrencyField value={currency} onChange={setCurrency} />
       <div className="space-y-2">
         <Button type="submit" wide disabled={busy}>Next</Button>
         <Button kind="text" className="w-full" disabled={busy} onClick={() => void save(true)}>Skip for now</Button>
