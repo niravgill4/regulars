@@ -1,23 +1,48 @@
 import { randomUUID } from 'node:crypto';
 import { createApp, type AppDeps } from '../src/app.ts';
 import { openDatabase } from '../src/db/client.ts';
+import type { Email } from '../src/email/sender.ts';
 
 export const NOW = new Date('2026-12-29T12:00:00Z');
 
 export function setup(deps: Partial<AppDeps> = {}) {
   const db = openDatabase(':memory:');
-  const app = createApp({ db, weather: null, now: () => NOW, ...deps });
-  async function call<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const outbox: Email[] = [];
+  const clock = { now: NOW };
+  const app = createApp({
+    db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000',
+    email: { send: async (mail) => { outbox.push(mail); } }, ...deps,
+  });
+
+  /** A request with no session. */
+  async function send<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await app.request(`http://localhost${path}`, {
       method,
       headers: { host: 'localhost', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
     const text = await res.text();
-    return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+    return { status: res.status, body: (text ? JSON.parse(text) : null) as T, headers: res.headers };
   }
-  return { app, db, call };
+
+  /** Signs in the way an owner does and returns the Cookie header to send. */
+  async function signIn(email: string) {
+    await send('POST', '/api/auth/link', { email });
+    const res = await send('POST', '/api/auth/verify', { token: tokenIn(outbox.at(-1)!) });
+    if (res.status !== 200) throw new Error(`sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
+    return res.headers.get('set-cookie')!.split(';')[0]!;
+  }
+
+  let session: Promise<string> | undefined;
+  const cookie = () => (session ??= signIn('owner@example.com'));
+  /** A request from the signed-in test owner. */
+  const call = async <T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
+    send<T>(method, path, body, { cookie: await cookie(), ...headers });
+
+  return { app, db, call, send, signIn, cookie, outbox, clock };
 }
+
+export const tokenIn = (mail: Email) => new URL(mail.text.match(/https?:\/\/\S+/)![0]).hash.replace('#token=', '');
 
 /** A vendor with one truck and one geolocated location. */
 export async function seedVendor(call: ReturnType<typeof setup>['call'], overrides: Record<string, unknown> = {}) {

@@ -27,14 +27,15 @@ export function readFixture(slug: string) {
   return { vendor, trucks, locations, stops };
 }
 
-export async function loadFixtures(app: Hono) {
+/** `headers` carries the session of the owner who will own the vendors. */
+export async function loadFixtures(app: Hono, headers: Record<string, string>) {
   const results = [];
   for (const slug of FIXTURES) {
     const { vendor, trucks, locations, stops } = readFixture(slug);
     const tally = { slug, vendorId: vendor.id as string, created: 0, unchanged: 0 };
     const post = async (path: string, body: unknown) => {
       const res = await app.request(`http://localhost${path}`, {
-        method: 'POST', headers: { host: 'localhost', 'content-type': 'application/json' }, body: JSON.stringify(body),
+        method: 'POST', headers: { host: 'localhost', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
       });
       if (res.status === 201) tally.created++;
       else if (res.status === 200) tally.unchanged++;
