@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HttpError } from './lib/errors.ts';
 import { authRoutes } from './routes/auth.ts';
+import { modelRoutes } from './routes/model.ts';
+import { scenarioRoutes } from './routes/scenarios.ts';
 import { requireOwner, type AppDeps } from './routes/context.ts';
 import { placeRoutes } from './routes/places.ts';
 import { stopRoutes } from './routes/stops.ts';
@@ -44,6 +46,8 @@ export function createApp(deps: AppDeps) {
   app.route('/api/vendors/:vendorId/trucks', placeRoutes(deps, 'truck'));
   app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
   app.route('/api/vendors/:vendorId/stops', stopRoutes(deps));
+  app.route('/api/vendors/:vendorId/scenarios', scenarioRoutes(deps));
+  app.route('/api/vendors/:vendorId', modelRoutes(deps));
 
   app.notFound(() => fail(new HttpError(404, 'not_found', 'There is nothing at that address.')));
   app.onError((error) => {

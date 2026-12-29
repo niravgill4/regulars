@@ -159,6 +159,9 @@ export const calibrationRecords = sqliteTable('calibration_records', {
   status: text('status', { enum: CALIBRATION_STATUSES }).notNull(),
   /** Everything the forecast engine returned, including the fitted parameter draws. */
   engine_output: json('engine_output'),
+  /** The stops this was fitted to, so a result can be reproduced, and their fingerprint. */
+  history: json('history'),
+  history_hash: text('history_hash'),
 }, (t) => [index('calibration_vendor').on(t.vendor_id, t.run_at)]);
 
 export const scenarios = sqliteTable('scenarios', {
@@ -170,7 +173,11 @@ export const scenarios = sqliteTable('scenarios', {
   changes: json('changes').notNull(),
   status: text('status', { enum: SCENARIO_STATUSES }).notNull().default('draft'),
   result_id: text('result_id').references((): AnySQLiteColumn => results.id, { onDelete: 'set null' }),
+  /** One plain sentence per change, written when the changes were checked. */
+  summary: json('summary'),
+  create_hash: text('create_hash').notNull().default(''),
   created_at: createdAt(),
+  updated_at: text('updated_at').notNull().default(''),
 }, (t) => [index('scenarios_vendor').on(t.vendor_id)]);
 
 export const results = sqliteTable('results', {
@@ -186,9 +193,31 @@ export const results = sqliteTable('results', {
   by_segment: json('by_segment').notNull(),
   by_location: json('by_location').notNull(),
   narrative: text('narrative'),
+  narrative_source: text('narrative_source', { enum: ['llm', 'template'] }),
   assumptions: json('assumptions').notNull(),
+  /** The rest of the result: confidence, data state, limitations, the rough regulars figure. */
+  details: json('details'),
   created_at: createdAt(),
 }, (t) => [index('results_scenario').on(t.scenario_id)]);
+
+/** Background work: simulations and calibrations. See src/jobs/worker.ts. */
+export const jobs = sqliteTable('jobs', {
+  id: id(),
+  vendor_id: vendorRef(),
+  kind: text('kind', { enum: ['scenario', 'calibration'] }).notNull(),
+  /** Kept when the scenario is deleted, so deleting does not reset the daily limit. */
+  scenario_id: text('scenario_id').references(() => scenarios.id, { onDelete: 'set null' }),
+  status: text('status', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
+  step: text('step', { enum: ['learning', 'simulating', 'writing'] }),
+  attempts: integer('attempts').notNull().default(0),
+  error_code: text('error_code', { enum: ['not_enough_data', 'invalid_change', 'engine_failed', 'interrupted'] }),
+  error_message: text('error_message'),
+  /** For a scenario: its changes and plain sentences as they were when the run was asked for. */
+  input: json('input'),
+  created_at: createdAt(),
+  heartbeat_at: text('heartbeat_at'),
+  finished_at: text('finished_at'),
+}, (t) => [index('jobs_status').on(t.status, t.created_at), index('jobs_scenario').on(t.scenario_id), index('jobs_vendor').on(t.vendor_id, t.created_at)]);
 
 /** One day of hourly weather per rounded coordinate. */
 export const weatherCache = sqliteTable('weather_cache', {

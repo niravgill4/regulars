@@ -94,6 +94,7 @@ A change that does not fit the current schedule (dropping a stop that isn't ther
 | 409 `not_enough_data` | Still learning. `error.missing` has the weeks and stops needed |
 | 409 `busy` | PATCH of `changes` while it is running |
 | 429 `daily_limit` | 20 runs per account in 24 hours |
+| 409 `id_conflict` | An `id` already used for something else |
 | 503 `engine_unavailable` | The forecast engine could not be started |
 
 ### Showing results
