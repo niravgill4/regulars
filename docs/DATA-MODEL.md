@@ -4,12 +4,14 @@ Source of truth: `apps/api/src/db/schema.ts`. Money is integer cents. Dates are 
 
 | Table | Holds | API in Phase 1 |
 |---|---|---|
+| owners, sign_in_links, sessions | Accounts and sign-in. Tokens are stored as hashes | `/api/auth` |
 | vendors, trucks, locations, stops | The owner's records | Yes |
 | visits | Optional hashed customer data | No |
 | regulars, calibration_records, scenarios, results | Model output and what-ifs | No, later phases |
 | weather_cache | Hourly weather per rounded place and day | Internal |
 
 Choices beyond the build prompt:
+- `vendors.owner_id` ties a vendor to one account. It is empty only on rows made before sign-in, which nobody can see.
 - `stops.vendor_id`, with composite keys, so a stop cannot use another vendor's truck or location.
 - One stop per truck, location, date and start time.
 - `locations.area_only` for owners who give a general area (Part 9.3).

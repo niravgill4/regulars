@@ -30,6 +30,12 @@ const timezone = z.string().refine((tz) => {
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const currency = z.string().refine((c) => currencies.has(c), 'Unknown currency. Use a code like USD.');
 
+export const signInRequest = z.strictObject({
+  email: z.string({ error: 'Enter your email address.' }).trim().toLowerCase()
+    .pipe(z.email({ error: 'Enter a valid email address.' }).max(254, 'Enter a valid email address.')),
+});
+export const verifyRequest = z.strictObject({ token: z.string().min(1).max(200) });
+
 const vendorFields = {
   name,
   timezone,
@@ -101,6 +107,11 @@ export const stopListQuery = z.strictObject({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export type SignInRequest = z.input<typeof signInRequest>;
+export type VerifyRequest = z.input<typeof verifyRequest>;
+export type Owner = { id: string; email: string };
+/** Returned by verify and by the session check. */
+export type Session = { owner: Owner };
 export type VendorCreate = z.input<typeof vendorCreate>;
 export type VendorPatch = z.input<typeof vendorPatch>;
 export type TruckCreate = z.input<typeof truckCreate>;
@@ -141,7 +152,7 @@ export type StopList = { items: Stop[]; total: number };
 
 export type ApiError = {
   error: {
-    code: 'invalid_request' | 'not_found' | 'id_conflict' | 'duplicate_stop' | 'in_use' | 'forbidden' | 'unsupported_media_type' | 'too_large' | 'internal';
+    code: 'invalid_request' | 'not_found' | 'id_conflict' | 'duplicate_stop' | 'in_use' | 'forbidden' | 'unauthorized' | 'invalid_link' | 'too_many_requests' | 'email_failed' | 'unsupported_media_type' | 'too_large' | 'internal';
     message: string;
     fields?: Record<string, string>;
     existing_id?: string;

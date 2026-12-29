@@ -1,7 +1,7 @@
 import type { ApiError } from '@regulars/contracts';
 import type { ZodType, z } from 'zod';
 
-type Status = 400 | 403 | 404 | 409 | 413 | 415 | 500;
+type Status = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 500 | 503;
 
 export class HttpError extends Error {
   constructor(

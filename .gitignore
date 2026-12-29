@@ -10,3 +10,9 @@ __pycache__/
 .next/
 dist/
 data/
+.next-e2e/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+apps/web/AGENTS.md

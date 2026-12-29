@@ -6,6 +6,8 @@
 | 0 | `docs/MIROFISH-CHANGES.md` | Claude Haiku 5.5 |
 | 1 | Schema, migration, contracts, API, weather auto-fill, fixture loader, tests | Claude Sonnet 5.6, high effort |
 | 1 | `fixtures/generate.py` and the fixture data | Claude Haiku 5.5, checked by Sonnet 5.6 |
+| 2 | Design tokens, web app, offline queue, welcome, setup, home, log and stops screens, browser tests | Claude Opus 5.6, medium effort |
+| Sign-in | Email links, sessions, per-owner access, tests, docs | Claude Sonnet 5.6, high effort |
 | 3, 4 | Forecast engine, calibration, backtest, tests, calibration storage | Claude Sonnet 5.6, high effort |
 | 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
 
@@ -17,8 +19,20 @@
 - `npm audit` reports a moderate issue in an old `esbuild` inside the dev tool `drizzle-kit`. Nothing shipped is affected.
 - No independent code review yet.
 
-## Still to assign
-- Sign-in by email link. No phase in the build prompt covers it, and Phase 2's first screen needs it.
+## Sign-in, 2026-12-29
+- `test-first-implementation` used. The sign-in tests failed before the code was written.
+- Not checked: a real email provider (none chosen). Sign-in through the web app is covered by Phase 2's browser tests.
+
+## Phase 2, 2026-12-29
+- Checklist 7.7: tokens match 7.2, with additions listed in `packages/design/README.md`. Browser tests check every screen at 320, 375 and 1280 px, light and dark, for axe violations, sideways overflow and touch targets under 44 px. No charts yet.
+- `design-taste-frontend`, `impeccable` and `anti-ui-slop` are not installed. `frontend-design` was used, and the screens were checked by eye against 7.3.
+- Not checked: a real phone, Safari, a screen reader, live OpenStreetMap search (blocked by the build machine's network).
+- Different from the brief on purpose:
+  - The save message is "Saved." It does not claim the regulars estimate changed, because there is none yet.
+  - "This week" is compared with the same days of last week, not the full week.
+  - "Drop a pin" is "Use where I am now". A map to drag a pin on needs a map tile provider.
+  - Scenarios shows only the learning state. Settings has locations and sign out. Phases 5 and 7 finish them.
+- Left for later: event flags and notes have no field in the log form (7.4 does not list them), but the model uses event flags. Weather amounts of rain cannot be typed in.
 
 ## Phase 3 and 4, finished 2026-12-29
 - Engine: 83 tests pass and 1 is an expected failure (exact segment parameters, see `FORECAST.md`). App: 38 tests pass, type check clean.

@@ -2,18 +2,48 @@
 
 JSON over http://127.0.0.1:4000. Types: `packages/contracts/src/index.ts`.
 
+Every `/api` route needs a signed-in owner, apart from the three marked open below. Without a session the answer is 401 `unauthorized`.
+
+## Sign-in
+
+| Method and path | Send | Success | Errors |
+|---|---|---|---|
+| POST `/api/auth/link` (open) | `{ "email" }` | 202 `{ "sent": true }`, the same for new and known addresses | 400 `invalid_request` (`fields.email`), 429 `too_many_requests`, 503 `email_failed` |
+| POST `/api/auth/verify` (open) | `{ "token" }` | 200 `{ "owner": { "id", "email" } }` and the session cookie | 400 `invalid_link` (expired, used or unknown) |
+| GET `/api/auth/session` | | 200 `{ "owner": { "id", "email" } }` | 401 |
+| POST `/api/auth/sign-out` (open) | `{}` | 204, this device is signed out | |
+
+- The emailed link is `APP_URL/sign-in/verify#token=…` (`APP_URL` defaults to `http://localhost:3000`).
+- A link works once and lasts 15 minutes. Using one cancels the others sent to that address. At most 5 are sent to one address in 15 minutes.
+- The account is made the first time a link is used. One email address is one account.
+- The session is a cookie (`regulars_session`, HttpOnly, SameSite=Lax) that lasts 90 days.
+
+### What the web app has to do
+- Call the API from the app's own origin, with `/api/*` rewritten to `http://127.0.0.1:4000`. Then the browser stores and sends the cookie by itself.
+- Serve `/sign-in/verify`. Read the token from the part after `#`, and POST it when the owner presses a "Sign in" button. Do not POST on page load: mail scanners open links, and someone could send a link that signs a person into the wrong account.
+- On 401 from any call, show sign-in and keep the offline queue. Store the owner `id` with each queued item, and resend it only when that same owner is signed in. Otherwise one person's records could be created in another's account on a shared phone.
+
+### Sign-in on your computer
+No email is sent. The API prints each message, with its link, in its console and saves it in `apps/api/data/outbox/`.
+
+## Records
+
+An owner sees only their own vendors and what is under them. Another owner's vendor answers 404 `not_found`, the same as one that does not exist.
+
 | Method and path | Does |
 |---|---|
 | GET, POST `/api/vendors` | List, create |
 | GET, PATCH, DELETE `/api/vendors/:vendorId` | Delete removes everything under the vendor |
 | GET, POST `…/:vendorId/trucks`, `…/locations`, `…/stops` | List, create |
 | GET, PATCH, DELETE `…/trucks/:id`, `…/locations/:id`, `…/stops/:id` | One record |
-| GET `/health` | Is it up |
+| GET `/health` | Is it up (no session needed) |
+
+Deleting a vendor that is not yours answers 204 and deletes nothing.
 
 Stop list filters: `location_id`, `truck_id`, `from`, `to`, `limit` (default 200), `offset`. Newest first.
 
 ## Rules the web app can rely on
-- The client picks every `id` (a UUID). Sending the same create again returns 200 and changes nothing, so an offline queue can resend. The same id with other content is 409 `id_conflict`.
+- The client picks every `id` (a UUID). Sending the same create again returns 200 and changes nothing, so an offline queue can resend. The same id with other content, or from another owner, is 409 `id_conflict`.
 - A second stop for the same truck, location, date and start is 409 `duplicate_stop`, with `existing_id`.
 - Undo a delete by sending the original create again.
 - A truck or location with stops cannot be deleted (409 `in_use`). PATCH `active: false` to archive it.

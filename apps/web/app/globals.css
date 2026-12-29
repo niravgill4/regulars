@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-loss: var(--loss);
+  --color-gain: var(--gain);
+  --color-range: var(--range);
+  --color-line: var(--line);
+  --color-wash: var(--wash);
+  --radius-*: initial;
+  --radius-card: var(--r-card);
+  --radius-input: var(--r-input);
+  --radius-pill: var(--r-pill);
+  --font-sans: 'Hanken Grotesk Variable', sans-serif;
+  --text-label: 0.8125rem;
+  --text-small: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.25rem;
+  --text-title: 1.75rem;
+  --text-figure: 2rem;
+  --text-hero: clamp(2.75rem, 14vw, 3.5rem);
+}
+
+@layer base {
+  html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-size: 1.0625rem; line-height: 1.5; font-weight: 400;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3, b, strong { font-weight: 700; }
+  h1, h2 { text-wrap: balance; }
+  button, select, summary, label:has(input[type='checkbox']) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-color-scheme: dark) { :focus-visible { outline-color: var(--loss); } }
+  dialog { color: inherit; }
+}
+
+@utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+@utility field {
+  width: 100%; min-height: 52px; padding: 0 14px; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--ink-2); border-radius: var(--r-input); font-size: 1.0625rem;
+  &:focus-visible { outline-offset: 0; border-color: transparent; }
+  &[aria-invalid='true'] { border: 2px solid var(--ink); }
+}
+@utility rise { animation: rise var(--dur) ease-out; }
+@utility skeleton { background: var(--range); border-radius: 6px; opacity: 0.6; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(var(--rise)); } }
+
+dialog.sheet { transition: opacity var(--dur) ease-out; }
+dialog.sheet[open] { animation: rise var(--dur) ease-out; }
+dialog.sheet::backdrop { background: rgb(18 18 18 / 0.5); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

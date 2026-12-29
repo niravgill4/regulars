@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HttpError } from './lib/errors.ts';
-import type { AppDeps } from './routes/context.ts';
+import { authRoutes } from './routes/auth.ts';
+import { requireOwner, type AppDeps } from './routes/context.ts';
 import { placeRoutes } from './routes/places.ts';
 import { stopRoutes } from './routes/stops.ts';
 import { vendorRoutes } from './routes/vendors.ts';
@@ -9,6 +10,8 @@ import { vendorRoutes } from './routes/vendors.ts';
 export type { AppDeps };
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** The only /api routes that work without a session. */
+const OPEN_ROUTES = new Set(['/api/auth/link', '/api/auth/verify', '/api/auth/sign-out']);
 
 export function createApp(deps: AppDeps) {
   const app = new Hono();
@@ -17,7 +20,8 @@ export function createApp(deps: AppDeps) {
     { status: error.status },
   );
 
-  // There is no sign-in yet, so only this computer may call the API. See docs/DECISIONS.md.
+  // This build is local only, so only this computer may call the API. See docs/DECISIONS.md.
+  // The JSON rule also stops other web pages using an owner's session cookie to write.
   app.use('*', async (c, next) => {
     const host = (c.req.header('host') ?? '').replace(/:\d+$/, '');
     if (!LOCAL_HOSTS.has(host)) throw new HttpError(403, 'forbidden', 'This API only answers on this computer.');
@@ -29,7 +33,13 @@ export function createApp(deps: AppDeps) {
   });
   app.use('*', bodyLimit({ maxSize: 64 * 1024, onError: () => fail(new HttpError(413, 'too_large', 'That request is too big.')) }));
 
+  app.use('/api/*', async (c, next) => {
+    if (!OPEN_ROUTES.has(c.req.path)) c.set('owner', requireOwner(deps, c));
+    await next();
+  });
+
   app.get('/health', (c) => c.json({ status: 'ok', service: 'regulars-api' }));
+  app.route('/api/auth', authRoutes(deps));
   app.route('/api/vendors', vendorRoutes(deps));
   app.route('/api/vendors/:vendorId/trucks', placeRoutes(deps, 'truck'));
   app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
