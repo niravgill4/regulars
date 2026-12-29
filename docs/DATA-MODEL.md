@@ -9,6 +9,7 @@ Source of truth: `apps/api/src/db/schema.ts`. Money is integer cents. Dates are 
 | visits | Optional hashed customer data | No |
 | calibration_records, scenarios, results | Model output and what-ifs | `/model`, `/scenarios` |
 | jobs | Background simulations and calibrations | Shown as `run` |
+| run_log | Runs asked for, per account, for the daily limit | No |
 | regulars | Nothing fills it: there are no customer groups | No |
 | weather_cache | Hourly weather per rounded place and day | Internal |
 

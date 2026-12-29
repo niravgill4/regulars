@@ -205,7 +205,7 @@ export const jobs = sqliteTable('jobs', {
   id: id(),
   vendor_id: vendorRef(),
   kind: text('kind', { enum: ['scenario', 'calibration'] }).notNull(),
-  /** Kept when the scenario is deleted, so deleting does not reset the daily limit. */
+  /** Kept when the scenario is deleted, so the worker can still close the job. */
   scenario_id: text('scenario_id').references(() => scenarios.id, { onDelete: 'set null' }),
   status: text('status', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
   step: text('step', { enum: ['learning', 'simulating', 'writing'] }),
@@ -217,7 +217,18 @@ export const jobs = sqliteTable('jobs', {
   created_at: createdAt(),
   heartbeat_at: text('heartbeat_at'),
   finished_at: text('finished_at'),
-}, (t) => [index('jobs_status').on(t.status, t.created_at), index('jobs_scenario').on(t.scenario_id), index('jobs_vendor').on(t.vendor_id, t.created_at)]);
+}, (t) => [
+  index('jobs_status').on(t.status, t.created_at), index('jobs_scenario').on(t.scenario_id),
+  // At most one run of a scenario waits or runs at a time.
+  uniqueIndex('jobs_one_active').on(t.scenario_id).where(sql`status IN ('queued', 'running')`),
+]);
+
+/** Runs asked for, for the daily limit. Tied to the account, so deleting a vendor does not reset it. */
+export const runLog = sqliteTable('run_log', {
+  job_id: text('job_id').primaryKey(),
+  owner_id: text('owner_id').notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  created_at: createdAt(),
+}, (t) => [index('run_log_owner').on(t.owner_id, t.created_at)]);
 
 /** One day of hourly weather per rounded coordinate. */
 export const weatherCache = sqliteTable('weather_cache', {

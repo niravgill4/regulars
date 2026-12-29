@@ -2,12 +2,15 @@
 import json
 import subprocess
 import sys
+from dataclasses import replace
+from datetime import date
 
 import numpy as np
 import pytest
 
-from conftest import AS_OF, fixture_request
-from regulars_forecast import History, NotEnoughData, calibrate
+from conftest import AS_OF, fixture_request, truth
+from regulars_forecast import History, NotEnoughData, ParamSet, calibrate
+from regulars_forecast.params import Timeline, visit_probabilities
 from regulars_forecast.errors import InvalidChange
 from regulars_forecast.scenario import moved_value, plan_status, run_scenario
 
@@ -191,3 +194,64 @@ def test_scenario_over_json(calibrations):
     bad = [{"type": "drop_stop", "location_id": history["locations"][0]["id"], "weekday": "Mon"}]
     code, out = run_cli({"command": "plan", "history": history, "changes": bad, "as_of": "2026-12-28"})
     assert code == 1 and out["error"]["code"] == "invalid_change" and out["error"]["index"] == 0
+
+
+def lunch_and_evening():
+    """The office truck, with an evening stop at the first office every Monday as well."""
+    request = fixture_request("office-lunch")
+    first = request["locations"][0]["id"]
+    extra = [{**s, "id": s["id"] + "-evening", "start_time": "17:00", "end_time": "20:00"}
+             for s in request["stops"] if s["location_id"] == first and date.fromisoformat(s["date"]).weekday() == 0]
+    request["stops"] += extra
+    return History.from_dict(request), first
+
+
+def test_new_hours_change_only_the_stop_at_that_time_of_day():
+    history, first = lunch_and_evening()
+    out = plan_status(history, as_of=AS_OF, changes=[
+        {"type": "change_hours", "location_id": first, "weekday": "Mon", "start": "18:00", "end": "21:00"}])
+    hours = sorted(s["start_time"] for s in out["after"] if s["weekday"] == "Mon" and s["location_id"] == first)
+    assert hours == ["11:00", "18:00"]
+
+
+def test_a_moved_stop_builds_habit_with_the_destinations_other_stops(histories):
+    history = histories["brewery-event"]
+    params = ParamSet.from_truth(truth("brewery-event"), history.location_ids)
+    here, other = history.location_ids[0], history.location_ids[1]
+    moved = params.add_moved("moved:0", other, here, np.array([0.75]), has_own=True)
+    days = np.array([date(2026, 1, 1).toordinal(), date(2026, 1, 3).toordinal()])
+    line = lambda first: Timeline(
+        day=days, location=np.array([moved.location_ids.index(first), 0]), key=np.array([6, 6]),
+        event=np.zeros((1, 2)), precip=np.zeros((1, 2)), active=np.ones((1, 2), dtype=bool), drive=np.zeros(2),
+        habit_at=np.array([0, 0]))
+    apart = replace(line("moved:0"), habit_at=None)
+    shared = visit_probabilities(moved, line("moved:0"))[0, :, 1]
+    separate = visit_probabilities(moved, apart)[0, :, 1]
+    assert (shared >= separate).all() and (shared > separate).any()
+
+
+def test_a_rain_rule_needs_some_recorded_weather():
+    request = fixture_request("brewery-event")
+    for stop in request["stops"]:
+        stop["precip_mm"] = None
+    with pytest.raises(InvalidChange, match="weather"):
+        plan_status(History.from_dict(request), as_of=AS_OF, changes=[{"type": "skip_weather_days", "threshold_mm": 1}])
+
+
+def test_adding_a_stop_without_a_truck_is_a_problem_with_the_change():
+    history = History.from_dict({"locations": [{"id": "a", "type": "office", "name": "A"}], "trucks": [], "stops": []})
+    with pytest.raises(InvalidChange, match="truck"):
+        plan_status(history, as_of=AS_OF, changes=[
+            {"type": "add_stop", "location_id": "a", "weekday": "Mon", "start": "11:00", "end": "14:00"}])
+
+
+def test_a_truck_that_alternates_between_two_places_can_settle_on_one(histories, calibrations):
+    history = histories["office-lunch"]
+    atrium, lobby = history.location_ids
+    out = run_scenario(history, calibrations["office-lunch"], [
+        {"type": "move_stop", "from_location": atrium, "to_location": lobby, "weekday": "Mon"}], as_of=AS_OF)
+    assert out["by_location"][atrium]["effect"] == "loses" and out["by_location"][lobby]["effect"] == "gains"
+    after = plan_status(history, as_of=AS_OF, changes=[
+        {"type": "move_stop", "from_location": atrium, "to_location": lobby, "weekday": "Mon"}])["after"]
+    monday = [s for s in after if s["weekday"] == "Mon"]
+    assert {s["location_id"] for s in monday} == {lobby} and sum(s["share"] for s in monday) == pytest.approx(1)

@@ -45,6 +45,29 @@ describe('number check', () => {
     expect(unknownNumbers(text, facts, names)).toContain(expected);
   });
 
+  it.each([
+    ['thousands shorthand', 'You could lose −$180k a week.'],
+    ['billions', 'You could lose −$180 billion a week.'],
+    ['vague amounts', 'Sales could halve.'],
+    ['vague counts', 'Hundreds fewer visits.'],
+    ['a multiple', 'Visits could rise −3x.'],
+    ['a sign split off by letters', 'Revenue may change by +kr 180.'],
+  ])('rejects %s', (_, text) => {
+    expect(unknownNumbers(text, facts, names)).not.toEqual([]);
+  });
+
+  it('does not let a location name hide digits inside a number', () => {
+    expect(unknownNumbers('Change: −$1800.', facts, [...names, '0'])).toEqual(['−$1800']);
+  });
+
+  it.each(['SEK', 'DKK', 'PLN', 'ZAR', 'HUF', 'BRL', 'CHF', 'JPY', 'GBP'])('keeps the sign with %s amounts', (currency) => {
+    const data = input({ currency });
+    const lines = narrativeFacts(data);
+    const loss = lines.join(' ').match(/\u2212[^\d]*180/)![0];
+    expect(unknownNumbers(`Change: ${loss}.`, lines, names)).toEqual([]);
+    expect(unknownNumbers(`Change: ${loss.replace('\u2212', '+')}.`, lines, names)).not.toEqual([]);
+  });
+
   it('allows digits that are part of a location name', () => {
     expect(unknownNumbers('Pier 39 Taproom loses the most.', facts, names)).toEqual([]);
   });
@@ -69,6 +92,12 @@ describe('template', () => {
     const paragraphs = text.split('\n\n');
     expect(paragraphs.length).toBeGreaterThanOrEqual(2);
     expect(paragraphs.length).toBeLessThanOrEqual(4);
+  });
+
+  it('says probably when a place could go either way', () => {
+    const data = input({ by_location: [{ name: 'Office Park', revenue_cents: r(-400, 4_000, 10_500), orders: null, effect: 'gains' }] });
+    expect(templateNarrative(data)).toContain('Office Park probably gains.');
+    expect(templateNarrative(input())).toContain('Office Park gains.');
   });
 
   it('shows ranges, not single figures', () => {

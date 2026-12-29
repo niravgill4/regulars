@@ -12,6 +12,7 @@
 | 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
 | 5 | Scenario mapping, scenario and model API, job queue, result storage, summaries, tests | Claude Sonnet 5.6, high effort |
 | 5 | Number extraction for the summary check (`narrative/numbers.ts`) and its tests | Claude Haiku 5.5 |
+| 5 | Independent code review | Claude Sonnet 5.6 (subagent) |
 
 ## Phase 0 and 1, finished 2026-12-29
 - 38 tests pass and the type check is clean (Linux, Node 22). `generate.py --check` passes on Python 3.11, 3.12 and 3.13.
@@ -54,6 +55,7 @@ Backtest, seed 7, last 8 weeks held out:
 ## Phase 5 backend, 2026-12-29
 - `test-first-implementation` used.
 - A what-if on the brewery fixture, over the running API: about 20 seconds the first time (fitting the model) and about 1 second to simulate. Under the 60 second target.
+- A review found 12 defects, among them a change made while a run was starting being run under the old description, and summaries with some currencies passing with a flipped sign. All fixed, each with a test.
 - Not checked: a real language model (no key). The endpoint call is tested against a stand-in, so summaries have only been seen from the template.
 - Different from the brief on purpose:
   - No customer groups. The owner chose one rough figure for how many regulars there are (2026-12-29).

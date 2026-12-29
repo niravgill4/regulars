@@ -24,11 +24,12 @@ const DAYS: Record<Weekday, string> = {
   Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday',
 };
 
-/** One plain sentence for a change. slots is the weekly pattern after all the changes. */
+/** One plain sentence for a change. slots is today's weekly pattern: a moved stop keeps its hours. */
 export function describeChange(change: ScenarioChange, name: (id: string) => string, slots: ScheduleSlot[]) {
   switch (change.type) {
     case 'move_stop': {
-      const slot = slots.find((s) => s.location_id === change.to_location && s.weekday === change.weekday);
+      const slot = slots.find((s) => s.location_id === change.from_location && s.weekday === change.weekday
+        && (!change.truck_id || s.truck_id === change.truck_id));
       const hours = slot?.start_time && slot.end_time ? `, ${slot.start_time} to ${slot.end_time}` : '';
       return `Move ${DAYS[change.weekday]} from ${name(change.from_location)} to ${name(change.to_location)}${hours}`;
     }

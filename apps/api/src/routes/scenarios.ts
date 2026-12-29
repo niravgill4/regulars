@@ -1,11 +1,11 @@
 // What-if scenarios: saved drafts, their runs and their results.
-import { and, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import {
   DAILY_RUN_LIMIT, runRequest, scenarioCreate, scenarioDuplicate, scenarioPatch, scenarioPreview,
   type Result, type Scenario, type ScenarioChange, type ScenarioPreview, type ScheduleSlot,
 } from '@regulars/contracts';
-import { calibrationRecords, jobs, locations, results, scenarios, stops, vendors } from '../db/schema.ts';
+import { calibrationRecords, jobs, locations, results, runLog, scenarios, stops } from '../db/schema.ts';
 import { engineHistory } from '../engine/history.ts';
 import { HttpError, notFound, parse } from '../lib/errors.ts';
 import { hashCreate, idConflict, replayed } from '../lib/records.ts';
@@ -57,7 +57,8 @@ export function scenarioRoutes(deps: AppDeps) {
     const plan = await askEngine(deps, { command: 'plan', history, changes, as_of: today });
     const names = new Map(history.locations.map((l) => [l.id, l.name]));
     const slots = plan.after as ScheduleSlot[];
-    const summary = changes.map((change) => describeChange(change, (id) => names.get(id) ?? 'a location', slots));
+    const summary = changes.map((change) =>
+      describeChange(change, (id) => names.get(id) ?? 'a location', plan.slots as ScheduleSlot[]));
     return { plan, slots, summary };
   }
 
@@ -154,9 +155,8 @@ export function scenarioRoutes(deps: AppDeps) {
       };
       const limit = () => {
         const since = new Date(now().getTime() - 86_400_000).toISOString();
-        const owned = db.select({ id: vendors.id }).from(vendors).where(eq(vendors.owner_id, c.get('owner').id));
-        const used = db.select({ n: count() }).from(jobs)
-          .where(and(eq(jobs.kind, 'scenario'), inArray(jobs.vendor_id, owned), gt(jobs.created_at, since))).get()!.n;
+        const used = db.select({ n: count() }).from(runLog)
+          .where(and(eq(runLog.owner_id, c.get('owner').id), gt(runLog.created_at, since))).get()!.n;
         if (used >= DAILY_RUN_LIMIT) {
           throw new HttpError(429, 'daily_limit', `You can run ${DAILY_RUN_LIMIT} simulations a day. Try again tomorrow.`);
         }
@@ -174,12 +174,16 @@ export function scenarioRoutes(deps: AppDeps) {
           { missing: plan.missing });
       }
       // Nothing below this line awaits.
-      find(vendor.id, id);
+      const fresh = find(vendor.id, id);
       const raced = already();
       if (raced) return raced;
+      if (JSON.stringify(fresh.changes) !== JSON.stringify(scenario.changes)) {
+        throw new HttpError(409, 'busy', 'This scenario changed while it was starting. Run it again.');
+      }
       limit();
       const job = db.transaction((tx) => {
         tx.update(scenarios).set({ status: 'queued', summary }).where(eq(scenarios.id, id)).run();
+        tx.insert(runLog).values({ job_id: input.id, owner_id: c.get('owner').id, created_at: now().toISOString() }).run();
         return tx.insert(jobs).values({
           id: input.id, vendor_id: vendor.id, kind: 'scenario', scenario_id: id, status: 'queued',
           input: { changes, summary } satisfies JobInput, created_at: now().toISOString(),
@@ -197,8 +201,10 @@ export function scenarioRoutes(deps: AppDeps) {
       const input = row.input_snapshot as { changes: ScenarioChange[] };
       // Stale is about today, not about the day of the run.
       const today = todayIn(vendor.timezone, now());
-      const last = db.select({ date: stops.date }).from(stops).where(eq(stops.vendor_id, vendor.id))
-        .orderBy(desc(stops.date)).all().find((s) => s.date <= today)?.date;
+      // A stop that ran and has something logged, as the engine counts it.
+      const last = db.select({ date: stops.date, cancelled: stops.cancelled, sales: stops.gross_sales_cents, orders: stops.transactions_count })
+        .from(stops).where(eq(stops.vendor_id, vendor.id)).orderBy(desc(stops.date)).all()
+        .find((s) => s.date <= today && !s.cancelled && (s.sales !== null || s.orders !== null))?.date;
       const stale = last !== undefined && Date.parse(today) - Date.parse(last) >= 28 * 86_400_000;
       const names = new Map(db.select({ id: locations.id, name: locations.name }).from(locations)
         .where(eq(locations.vendor_id, vendor.id)).all().map((l) => [l.id, l.name]));

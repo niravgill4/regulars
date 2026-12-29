@@ -174,8 +174,8 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
         share = _rng(seed, 7, move.from_id, move.to_id, move.weekday).uniform(*CARRYOVER, params.draws)
         has_own = any(s.location_id == move.to_id for s in history.run_stops)
         params = params.add_moved(move.key, move.from_id, move.to_id, share, has_own)
-        carried.append(Carry(params.location_ids.index(move.key), params.location_ids.index(move.from_id),
-                             params.location_ids.index(move.to_id), share, has_own, plan.start.toordinal()))
+        carried.append(Carry(params.location_ids.index(move.from_id), params.location_ids.index(move.to_id),
+                             share, has_own, plan.start.toordinal()))
     # Real places only: a moved stop's sales are counted at the place it moved to.
     location_ids = [l for l in params.location_ids if l in history.locations]
     D, S, L = params.draws, len(params.segments), len(location_ids)
@@ -248,7 +248,9 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
                                np.array([precip[d] for d, _, _ in rows]).reshape(n_new, D).T], axis=1),
         active=np.concatenate([np.ones((D, n_past), dtype=bool),
                                np.array([a for *_, a in rows], dtype=bool).reshape(n_new, D).T], axis=1),
-        drive=np.r_[before.drive, drive])
+        drive=np.r_[before.drive, drive],
+        habit_at=np.r_[before.location, np.array([params.location_ids.index(s.location_id)
+                                                  for _, s, _ in rows], dtype=int)])
     price = np.r_[np.zeros(n_past), np.full(n_new, plan.price_change)]
     probability = visit_probabilities(params, line, price, carried)
 

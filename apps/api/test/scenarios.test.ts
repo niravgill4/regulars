@@ -2,10 +2,11 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { calibrationRecords, jobs, results, scenarios } from '../src/db/schema.ts';
+import { calibrationRecords, jobs, results, runLog, scenarios } from '../src/db/schema.ts';
 import { EngineError, localEngine, type Engine } from '../src/engine/run.ts';
 import { loadFixtures, readFixture } from '../src/fixtures.ts';
 import { runNextJob } from '../src/jobs/worker.ts';
+import { describeChange } from '../src/lib/what-if.ts';
 import { unknownNumbers } from '../src/narrative/check.ts';
 import { NOW, setup } from './helpers.ts';
 
@@ -283,12 +284,10 @@ describe('the job queue', () => {
 
   it('stops at twenty runs a day, and deleting does not reset that', async () => {
     const w = await world();
-    const { path, id: scenarioId } = await w.create();
+    const { path } = await w.create();
+    const owner = (await w.call('GET', '/api/auth/session')).body.owner.id;
     for (let i = 0; i < 20; i++) {
-      w.db.insert(jobs).values({
-        id: randomUUID(), vendor_id: brewery.vendor.id, kind: 'scenario', scenario_id: scenarioId,
-        status: 'done', created_at: NOW.toISOString(),
-      }).run();
+      w.db.insert(runLog).values({ job_id: randomUUID(), owner_id: owner, created_at: NOW.toISOString() }).run();
     }
     expect((await w.run(path)).res.status).toBe(429);
     await w.call('DELETE', path);
@@ -317,7 +316,85 @@ describe('the job queue', () => {
   });
 });
 
+describe('changes made while something else is going on', () => {
+  it('does not run old changes under a new description', async () => {
+    let meanwhile: (() => Promise<unknown>) | undefined;
+    const w = await world(async (request) => {
+      const out = await cached(request);
+      const act = meanwhile;
+      meanwhile = undefined;
+      await act?.();
+      return out;
+    });
+    const { path } = await w.create();
+    meanwhile = () => w.call('PATCH', path, { changes: [{ type: 'change_prices', percent: 10 }] });
+    const res = (await w.run(path)).res;
+    expect([res.status, res.body.error.code]).toEqual([409, 'busy']);
+    expect((await w.call('GET', path)).body).toMatchObject({ status: 'draft', summary: ['Raise prices by 10%'], run: null });
+  });
+
+  it('closes the job when its scenario is deleted during the run', async () => {
+    let path = '';
+    const w = await world(async (request) => {
+      const out = await cached(request);
+      if (request.command === 'scenario') await w.call('DELETE', path);
+      return out;
+    });
+    path = (await w.create()).path;
+    await w.run(path);
+    await w.drain();
+    expect(w.db.select().from(jobs).all().map((j) => j.status)).toEqual(['failed']);
+  });
+
+  it('keeps the daily count when a vendor is deleted', async () => {
+    const w = await world();
+    const other = `/api/vendors/${readFixture('office-lunch').vendor.id}`;
+    for (let i = 0; i < 20; i++) {
+      const id = randomUUID();
+      await w.call('POST', `${other}/scenarios`, { id, name: 'x', changes: [{ type: 'change_prices', percent: 5 }] });
+      expect((await w.run(`${other}/scenarios/${id}`)).res.status).toBe(202);
+    }
+    await w.call('DELETE', other);
+    expect((await w.run((await w.create()).path)).res.status).toBe(429);
+  });
+});
+
+describe('a result read later', () => {
+  it('counts only stops that ran as recent data', async () => {
+    const w = await world();
+    const { path } = await w.create();
+    await w.run(path);
+    await w.drain();
+    w.clock.now = new Date('2027-02-01T12:00:00Z');
+    const stop = brewery.stops.at(-1)!;
+    await w.call('POST', `${base}/stops`, {
+      ...stop, id: randomUUID(), date: '2027-01-31', weather: undefined, cancelled: true, cancel_reason: 'weather',
+      gross_sales_cents: null, transactions_count: null, sold_out_at: null,
+    });
+    const result = (await w.call('GET', `${path}/result`)).body;
+    expect([result.stale, result.calibration.status]).toEqual([true, 'stale']);
+  });
+});
+
+describe('the sentence for a move', () => {
+  it('uses the hours of the truck that moves', () => {
+    const slot = (truck_id: string, location_id: string, start_time: string) =>
+      ({ truck_id, location_id, weekday: 'Mon' as const, start_time, end_time: '23:00', share: 1 });
+    const before = [slot('t2', 'b', '07:00'), slot('t1', 'a', '11:30')];
+    const text = describeChange({ type: 'move_stop', from_location: 'a', to_location: 'b', weekday: 'Mon', truck_id: 't1' },
+      (id) => id.toUpperCase(), before);
+    expect(text).toBe('Move Monday from A to B, 11:30 to 23:00');
+  });
+});
+
 describe('the engine runner', () => {
+  it('stops an engine that takes too long, and whatever it started', async () => {
+    const started = Date.now();
+    const slow = localEngine({ command: 'sh', args: ['-c', 'sleep 30; echo {}'], timeoutMs: 500 });
+    await expect(slow({ command: 'plan' })).rejects.toMatchObject({ code: 'failed' });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
   it('reports an engine that cannot be started', async () => {
     await expect(localEngine({ command: 'no-such-command' })({ command: 'plan' })).rejects.toMatchObject({ code: 'unavailable' });
   });

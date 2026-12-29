@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "13c3199d-2119-4f0a-95f5-d2a8892957d0",
+  "id": "2ba8d4e2-1541-4d55-b327-a2f957b3f9f6",
   "prevId": "adae9c56-1589-4e0b-8304-1b0fa575b7e2",
   "tables": {
     "calibration_records": {
@@ -261,13 +261,13 @@
           ],
           "isUnique": false
         },
-        "jobs_vendor": {
-          "name": "jobs_vendor",
+        "jobs_one_active": {
+          "name": "jobs_one_active",
           "columns": [
-            "vendor_id",
-            "created_at"
+            "scenario_id"
           ],
-          "isUnique": false
+          "isUnique": true,
+          "where": "status IN ('queued', 'running')"
         }
       },
       "foreignKeys": {
@@ -748,6 +748,60 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "run_log": {
+      "name": "run_log",
+      "columns": {
+        "job_id": {
+          "name": "job_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "run_log_owner": {
+          "name": "run_log_owner",
+          "columns": [
+            "owner_id",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "run_log_owner_id_owners_id_fk": {
+          "name": "run_log_owner_id_owners_id_fk",
+          "tableFrom": "run_log",
+          "tableTo": "owners",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
