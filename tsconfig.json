@@ -4,5 +4,5 @@
     "noUncheckedIndexedAccess": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true,
     "types": ["node"], "verbatimModuleSyntax": true
   },
-  "include": ["apps/api/src", "apps/api/test", "apps/api/drizzle.config.ts", "packages/contracts/src"]
+  "include": ["apps/api/src", "apps/api/test", "apps/api/drizzle.config.ts", "packages/contracts/src", "packages/design"]
 }
