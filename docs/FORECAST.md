@@ -84,9 +84,12 @@ what the screens should show.
 `scenario.py` turns each change into an edit of the weekly pattern. Both sides are simulated with the same
 random numbers, so a scenario with no changes equals the baseline exactly.
 
-- A moved stop gets its own pull and habit at the new place: a share of the old place plus the rest of the
-  new one. The share is drawn per draw from 60% to 90%, because no history of stops can measure it. A place
-  the truck already serves never draws less than it does now.
+- A moved stop gets its own pull: a share of the old place plus the rest of the new one. The share is drawn
+  per draw from 60% to 90%, because no history of stops can measure it. A place the truck already serves
+  never draws less than it does now. That share of the old place's habit moves too, and builds with the
+  other stops at the new place.
+- New hours apply to the stop nearest that time of day, when a place has both lunch and evening stops.
+- A rain rule is refused when no stop has weather recorded.
 - A place with no record takes the typical effect of the others, with a wide spread, and marks the answer
   low-confidence. So do price changes and a weekday and daypart never served.
 - Only lunch (before 15:00) and evening are told apart. New hours within one of them change only capacity.

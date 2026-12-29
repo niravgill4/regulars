@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import type { Scenario, ScenarioPreview, ScheduleSlot, Weekday } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import {
-  hoursText, isGoing, missingText, NEEDS_SLOT, oftenText, ONCE, rainOptions, slotKey, sortSlots, WEEKDAY_NAMES,
+  hoursText, isGoing, localTimes, missingText, NEEDS_SLOT, oftenText, ONCE, rainOptions, slotKey, sortSlots, WEEKDAY_NAMES,
   type ChangeType, type Draft, type DraftErrors,
 } from '@/lib/scenarios';
 import { recentLocations } from '@/lib/summary';
@@ -215,7 +215,7 @@ function ReviewStep({ preview, name, onName, busy, problem, onKeep }: { preview:
   const days = (Object.keys(WEEKDAY_NAMES) as Weekday[]).filter((day) => slots.some((s) => s.weekday === day));
   return (
     <div className="mt-5 space-y-8">
-      <ul className="space-y-2 text-lead">{preview.summary.map((line, i) => <li key={i}>{line}</li>)}</ul>
+      <ul className="space-y-2 text-lead">{preview.summary.map((line, i) => <li key={i}>{localTimes(line)}</li>)}</ul>
       <section aria-labelledby="new-week">
         <h2 id="new-week" className="text-body">Your week would be</h2>
         {days.length ? (
@@ -223,7 +223,7 @@ function ReviewStep({ preview, name, onName, busy, problem, onKeep }: { preview:
             {days.map((day) => (
               <div key={day} className="flex gap-4 py-3">
                 <dt className="w-12 shrink-0 text-ink-2"><abbr title={WEEKDAY_NAMES[day]} className="no-underline">{day}</abbr></dt>
-                <dd className="min-w-0 space-y-2">{slots.filter((s) => s.weekday === day).map((s) => <p key={slotKey(s)} className="wrap-break-word">{locations.find((l) => l.id === s.location_id)?.name}<span className="block text-small text-ink-2">{[hoursText(s.start_time, s.end_time), oftenText(s.share)].filter(Boolean).join(', ')}</span></p>)}</dd>
+                <dd className="min-w-0 space-y-2">{slots.filter((s) => s.weekday === day).map((s, i) => <p key={i} className="wrap-break-word">{locations.find((l) => l.id === s.location_id)?.name}<span className="block text-small text-ink-2">{[hoursText(s.start_time, s.end_time), oftenText(s.share)].filter(Boolean).join(', ')}</span></p>)}</dd>
               </div>
             ))}
           </dl>

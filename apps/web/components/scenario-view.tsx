@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Scenario } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
-import { isGoing } from '@/lib/scenarios';
+import { isGoing, localTimes } from '@/lib/scenarios';
 import { Results, ResultsSkeleton } from './scenario-results';
 import { useScenarios } from './scenario-provider';
 import { useRegulars } from './store-provider';
@@ -24,7 +24,7 @@ export function ScenarioView() {
   return (
     <Frame>
       <h1 className="text-title leading-tight wrap-break-word">{scenario.name}</h1>
-      <ul className="mt-2 text-ink-2">{scenario.summary.map((line, i) => <li key={i} className="wrap-break-word">{line}</li>)}</ul>
+      <ul className="mt-2 text-ink-2">{scenario.summary.map((line, i) => <li key={i} className="wrap-break-word">{localTimes(line)}</li>)}</ul>
       {isGoing(scenario) && (
         <section aria-label="Progress" className="mt-8 border-y border-line py-6">
           <p role="status" className="text-lead font-bold">{scenario.run?.message ?? 'Waiting to start.'}</p>

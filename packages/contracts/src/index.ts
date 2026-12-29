@@ -107,6 +107,98 @@ export const stopListQuery = z.strictObject({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const IMPORT_FORMATS = ['square', 'toast', 'clover', 'sumup', 'stops', 'generic'] as const;
+/** `transactions`: one row per sale or item, added up by day. `stops`: the owner's own log, one row per stop. */
+export const IMPORT_KINDS = ['transactions', 'stops'] as const;
+export const IMPORT_FIELDS = [
+  'date', 'time', 'amount', 'order_id', 'location',
+  'end_time', 'orders', 'sold_out_at', 'cancelled', 'cancel_reason', 'event_flag', 'event_note', 'notes',
+  'temp_c', 'precip_mm', 'wind_kph', 'condition',
+  'card_digits', 'card_brand',
+] as const;
+export const DATE_ORDERS = ['mdy', 'dmy'] as const;
+/** The largest file the API reads, in characters. */
+export const IMPORT_MAX_CHARS = 15_000_000;
+
+export const importRequest = z.strictObject({
+  content: z.string().min(1, 'The file is empty.').max(IMPORT_MAX_CHARS, 'That file is too big. Export a shorter date range.'),
+  /** Worked out from the headers when left out. */
+  format: z.enum(IMPORT_FORMATS).optional(),
+  kind: z.enum(IMPORT_KINDS).optional(),
+  /** Which column holds what. Overrides the guess; null means "no column for this". */
+  columns: z.partialRecord(z.enum(IMPORT_FIELDS), z.string().max(200).nullable()).optional(),
+  date_order: z.enum(DATE_ORDERS).optional(),
+  /** Needed only when the vendor has more than one active truck. */
+  truck_id: id.optional(),
+  /** What each value of the file's location column means. `by_day` uses `days` instead. */
+  places: z.record(z.string(), z.union([id, z.literal('by_day'), z.literal('skip')])).optional(),
+  /** Where the truck was on days the file cannot say. */
+  days: z.record(localDate, z.union([id, z.literal('skip')])).optional(),
+  /** The owner's opt-in to keep a scrambled card code per card sale, to count repeat visits. Off when left out. */
+  save_cards: z.boolean().optional(),
+});
+
+export type ImportRequest = z.input<typeof importRequest>;
+export type ImportFormat = (typeof IMPORT_FORMATS)[number];
+export type ImportKind = (typeof IMPORT_KINDS)[number];
+export type ImportField = (typeof IMPORT_FIELDS)[number];
+export type DateOrder = (typeof DATE_ORDERS)[number];
+
+/** `bad`: could not be read. `skipped`: read, and left out on purpose. */
+export type ImportProblem = { row: number; kind: 'bad' | 'skipped'; reason: string };
+
+export type ImportPreview = {
+  format: ImportFormat;
+  kind: ImportKind;
+  headers: string[];
+  columns: Partial<Record<ImportField, string>>;
+  /** Required fields with no column yet. Nothing can be imported until this is empty. */
+  missing: ImportField[];
+  date_order: DateOrder;
+  /** True when no date in the file shows which comes first, the day or the month. Ask the owner. */
+  date_order_ambiguous: boolean;
+  /** The first rows as they are in the file, for the mapping step. */
+  sample: Record<string, string>[];
+  rows: { total: number; bad: number; skipped: number };
+  /** At most 100. `problem_counts` covers all of them. */
+  problems: ImportProblem[];
+  problem_counts: { kind: ImportProblem['kind']; reason: string; count: number }[];
+  /** Values of the location column. `choice` is null until the owner picks one. */
+  places: { tag: string; rows: number; choice: string | null }[];
+  /** Days whose location the file cannot give. */
+  days: {
+    date: string; sales_cents: number; orders: number; first_time: string | null; last_time: string | null;
+    choice: string | null; suggested_location_id: string | null;
+  }[];
+  /** `different`: already logged, with other totals. It is left as it is. */
+  stops: { new: number; already_logged: number; different: number; needs_location: number; left_out: number };
+  /** At most 200, newest first. */
+  items: {
+    date: string; location_id: string; start_time: string | null; sales_cents: number | null; orders: number | null;
+    status: 'new' | 'already_logged' | 'different';
+  }[];
+  /** First and last day the stops in this file cover. */
+  from: string | null;
+  to: string | null;
+  /**
+   * Card sales in the stops this file covers. `available` is false when no column of card digits is chosen.
+   * `new_visits` are the ones not stored yet: a commit with `save_cards` stores exactly that many.
+   */
+  cards: { available: boolean; visits: number; new_visits: number; distinct: number };
+};
+export type ImportResult = ImportPreview & { created: number; saved_visits: number };
+
+/** Everything kept from card sales. GET and DELETE /api/vendors/:vendorId/card-visits. */
+export type CardData = {
+  visits: number;
+  /** Different scrambled codes. Two people can share one, and one person with two cards has two. */
+  distinct: number;
+  from: string | null;
+  to: string | null;
+  /** The five newest rows, as stored. */
+  sample: { timestamp: string; amount_cents: number; customer_key: string }[];
+};
+
 export type SignInRequest = z.input<typeof signInRequest>;
 export type VerifyRequest = z.input<typeof verifyRequest>;
 export type Owner = { id: string; email: string };

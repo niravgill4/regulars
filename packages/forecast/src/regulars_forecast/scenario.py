@@ -7,7 +7,7 @@ import numpy as np
 
 from .calibration import STALE_AFTER_DAYS, Calibration, _simple_averages, shortfall
 from .data import History, hours_between
-from .errors import InvalidChange, InvalidRequest, NotEnoughData
+from .errors import InvalidChange, NotEnoughData
 from .model import WEEKDAYS, daypart, moved_value
 from .simulation import CARRYOVER, Move, Plan, PlannedSlot, _range, simulate, summarize
 
@@ -20,8 +20,6 @@ UNCHANGED_CENTS, UNCHANGED_ORDERS = 100, 0.1
 
 
 def _default_truck(history: History) -> str:
-    if not history.trucks:
-        raise InvalidRequest("There is no truck.")
     counts = {t: sum(s.truck_id == t for s in history.run_stops) for t in history.trucks}
     return min(counts, key=lambda t: (-counts[t], t))
 
@@ -84,6 +82,16 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
             if when not in served_times:
                 notes["new_times"].append(f"{DAY_NAMES[WEEKDAYS[weekday]]} {when[1]}")
 
+        def at_that_time(found, start):
+            """With lunch and evening stops at one place, new hours belong to the nearer one."""
+            minutes = lambda t: int(t[:2]) * 60 + int(t[3:])
+            out = []
+            for truck in {s.truck_id for s in found}:
+                mine = [s for s in found if s.truck_id == truck]
+                nearest = min(mine, key=lambda s: (abs(minutes(s.start_time or "12:00") - minutes(start)), s.group))
+                out += [s for s in mine if s.group == nearest.group]
+            return out
+
         def swap(old, new):
             slots[slots.index(old)] = new
             edited.append((index, new))
@@ -94,7 +102,7 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
                 slots.remove(slot)
         elif kind == "change_hours":
             location, weekday, (start, end) = place("location_id"), day(), hours()
-            for slot in must_stop_at(location, weekday):
+            for slot in at_that_time(must_stop_at(location, weekday), start):
                 swap(slot, replace(slot, start_time=start, end_time=end))
             new_ground(location, weekday, start)
             notes["hours"] = True
@@ -102,9 +110,8 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
             origin, target, weekday = place("from_location"), place("to_location"), day()
             if origin.id == target.id:
                 fail("Pick a different place to move to.")
+            # A truck that already alternates between the two places goes to the target every time.
             moving = must_stop_at(origin, weekday)
-            if any(s.truck_id in {m.truck_id for m in moving} for s in stops_at(target, weekday)):
-                fail(f"You already stop at {target.name or 'that location'} on {DAY_NAMES[WEEKDAYS[weekday]]}s.")
             key = f"moved:{index}"
             moves.append(Move(key, origin.id, target.id, weekday))
             for slot in moving:
@@ -114,6 +121,8 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
             notes["moved"] = True
         elif kind == "add_stop":
             location, weekday, (start, end) = place("location_id"), day(), hours()
+            if not history.trucks:
+                fail("Add a truck first.")
             truck = change.get("truck_id") or _default_truck(history)
             if truck not in history.trucks:
                 fail("Pick one of your trucks.")
@@ -130,6 +139,8 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
             mm = change.get("threshold_mm")
             if not isinstance(mm, (int, float)) or isinstance(mm, bool) or not 0 <= mm <= 200:
                 fail("The rain limit is from 0 to 200 mm.")
+            if all(s.precip_mm is None for s in history.stops):
+                fail("None of your stops has weather recorded, so a rain rule can't be tested.")
             rain, notes["rain_mm"] = float(mm), mm
         else:
             fail("That kind of change is not supported.")
@@ -176,8 +187,8 @@ def _assumptions(notes: dict) -> tuple[list, dict]:
         lines.append("A place with no stops yet is judged from your other stops, with a much wider range.")
     if notes["price_percent"] is not None:
         values["price_change_percent"] = notes["price_percent"]
-        lines.append(f"A {notes['price_percent']:g}% price change moves the average order by the same share, "
-                     "and changes how often people come.")
+        lines.append(f"Prices change by {notes['price_percent']:g}%. The average order moves by the same share, "
+                     "and how often people come changes too.")
     if notes["rain_mm"] is not None:
         values["rain_threshold_mm"] = notes["rain_mm"]
         lines.append(f"The truck stays home on days with more than {notes['rain_mm']:g} mm of rain. "

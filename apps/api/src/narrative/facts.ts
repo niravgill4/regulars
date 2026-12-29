@@ -19,8 +19,13 @@ const MAX_PLACES = 4;
 const signed = (n: number, text: string) => (n < 0 ? '\u2212' : n > 0 ? '+' : '') + text;
 
 function money(currency: string) {
+  // The number check reads one currency sign (€) or a code (SEK). Symbols made of letters ("kr", "R$")
+  // would hide a minus in front of them, so those currencies are written with their code.
+  const symbol = new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
+    .formatToParts(0).find((p) => p.type === 'currency')!.value;
   const format = new Intl.NumberFormat('en-US', {
-    style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 0,
+    style: 'currency', currency, currencyDisplay: /^\p{Sc}$/u.test(symbol) ? 'narrowSymbol' : 'code',
+    minimumFractionDigits: 0, maximumFractionDigits: 0,
   });
   return (cents: number) => {
     const whole = Math.round(Math.abs(cents) / 100);
@@ -66,7 +71,9 @@ function paragraphs(input: NarrativeInput): string[][] {
   const places = moved.map((l) => {
     const figures = l.revenue_cents ? `Its weekly sales could change by ${between(l.revenue_cents, cash)}.`
       : l.orders ? `Its weekly orders could change by ${between(l.orders, count)}.` : '';
-    return `${l.name} ${l.effect}. ${figures}`.trim();
+    const main = l.revenue_cents ?? l.orders;
+    const unsure = main && main.p10 < 0 && main.p90 > 0;
+    return `${l.name} ${unsure ? 'probably ' : ''}${l.effect}. ${figures}`.trim();
   });
   if (input.by_location.length && !moved.length) places.push('No location clearly gains or loses.');
 

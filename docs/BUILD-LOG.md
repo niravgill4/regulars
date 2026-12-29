@@ -13,6 +13,7 @@
 | 5 | Scenarios list, builder, results page, model status on Home, browser tests | Claude Opus 5.6, medium effort |
 | 5 | Scenario mapping, scenario and model API, job queue, result storage, summaries, tests | Claude Sonnet 5.6, high effort |
 | 5 | Number extraction for the summary check (`narrative/numbers.ts`) and its tests | Claude Haiku 5.5 |
+| 5 | Independent code review | Claude Sonnet 5.6 (subagent) |
 
 ## Phase 0 and 1, finished 2026-12-29
 - 38 tests pass and the type check is clean (Linux, Node 22). `generate.py --check` passes on Python 3.11, 3.12 and 3.13.
@@ -63,11 +64,25 @@ Backtest, seed 7, last 8 weeks held out:
   - No phone notification. Any open screen says when a run is ready, also after a reload.
 - Scenarios need a connection. They are not stored on the phone.
 - Also run by hand against the real API and engine: a move plus a price change on the brewery fixture (built, run and read), the learning state on the route fixture, and a refused move on the office fixture.
-- Known limit: a stop can't be moved to a place the truck already goes to on some of those weekdays. On the office fixture, where two places share the week, that rules out every move.
+
+## Phase 6, imports, 2026-12-29
+| Part | Model |
+|---|---|
+| Importer core, generic and own-log reading, import API, card codes, tests, docs | Claude Sonnet 5.6, high effort |
+| Square, Toast, Clover and SumUp header presets, each with a synthetic export and test | Claude Haiku 5.5, one task each |
+| Import screens and their browser tests | Claude Opus 5.6, medium effort |
+
+- Each of the four synthetic POS exports, the three fixture vendors' logs and the template import once, then add nothing the second time.
+- A 14 MB file previews in about 3 seconds locally. Next.js cut requests at 10 MB until `next.config.ts` raised it.
+- **Not checked against a real export from any system.** Toast's headings come from Toast's published field list. Square, Clover and SumUp headings are from memory.
+- Not checked: a real phone, Safari, a screen reader, upload time on a mobile connection.
+- Known limits: two services at one place on one day become one stop. A Clover partial refund on a paid order is not subtracted.
+- No independent code review yet.
 
 ## Phase 5 backend, 2026-12-29
 - `test-first-implementation` used.
 - A what-if on the brewery fixture, over the running API: about 20 seconds the first time (fitting the model) and about 1 second to simulate. Under the 60 second target.
+- A review found 12 defects, among them a change made while a run was starting being run under the old description, and summaries with some currencies passing with a flipped sign. All fixed, each with a test.
 - Not checked: a real language model (no key). The endpoint call is tested against a stand-in, so summaries have only been seen from the template.
 - Different from the brief on purpose:
   - No customer groups. The owner chose one rough figure for how many regulars there are (2026-12-29).

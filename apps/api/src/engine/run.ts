@@ -20,12 +20,27 @@ const PACKAGE = fileURLToPath(new URL('../../../../packages/forecast', import.me
 export function localEngine({ command = 'uv', args = ['run', '--frozen', 'python', '-m', 'regulars_forecast'],
   cwd = PACKAGE, timeoutMs = 5 * 60_000 } = {}): Engine {
   return (request) => new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'ignore'], timeout: timeoutMs, killSignal: 'SIGKILL' });
+    // Its own process group, so a time limit stops Python too and not only the uv that started it.
+    const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'ignore'], detached: process.platform !== 'win32' });
     const chunks: Buffer[] = [];
-    child.on('error', () => reject(new EngineError('unavailable', 'The forecast engine could not be started.')));
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      try {
+        process.kill(-child.pid!, 'SIGKILL');
+      } catch {
+        child.kill('SIGKILL'); // Windows has no process groups.
+      }
+    }, timeoutMs);
+    child.on('error', () => {
+      clearTimeout(timer);
+      reject(new EngineError('unavailable', 'The forecast engine could not be started.'));
+    });
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stdin.on('error', () => {}); // The exit code below says what happened.
     child.on('close', (code) => {
+      clearTimeout(timer);
+      if (late) return reject(new EngineError('failed', 'The forecast engine took too long.'));
       let body: any;
       try {
         body = JSON.parse(Buffer.concat(chunks).toString('utf8'));

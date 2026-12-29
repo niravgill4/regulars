@@ -10,6 +10,8 @@
     "db:check": "drizzle-kit check"
   },
   "dependencies": {
+    "@regulars/contracts": "*",
+    "@regulars/importers": "*",
     "@hono/node-server": "^2.2.0",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",

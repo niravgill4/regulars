@@ -129,8 +129,8 @@ class ParamSet:
 
 @dataclass(frozen=True, eq=False)
 class Carry:
-    """The habit a moved stop starts with, taken on its first day. Indexes into location_ids."""
-    moved: int
+    """The habit that follows a moved stop to its new place on the first day of the plan.
+    Indexes into location_ids."""
     old: int
     new: int
     share: np.ndarray  # (D,)
@@ -148,6 +148,7 @@ class Timeline:
     precip: np.ndarray    # (D|1, n)
     active: np.ndarray    # (D|1, n) False when the stop did not run
     drive: np.ndarray     # (n,)
+    habit_at: np.ndarray | None = None  # (n,) place whose habit a stop builds, when not location
 
     @classmethod
     def from_stops(cls, history: History, stops: list, location_ids: list[str]) -> "Timeline":
@@ -184,6 +185,7 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
     fixed = fixed - params.w[..., None] * rain
     open_to = params.mask[:, line.location, line.key]  # (S, n)
     active = np.broadcast_to(line.active, (D, n))
+    habit_at = line.location if line.habit_at is None else line.habit_at
     starts = np.flatnonzero(np.r_[True, line.day[1:] != line.day[:-1]]) if n else np.array([], dtype=int)
     always = active.all(axis=0) & open_to.all(axis=0)
     for begin, end in zip(starts, np.r_[starts[1:], n]):
@@ -191,11 +193,11 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
         while carries and day >= carries[0].day:
             c, carries = carries[0], carries[1:]
             faded = lambda loc: habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
-            habit[:, :, c.moved] = model.moved_value(faded(c.old), faded(c.new), c.share[:, None], c.has_own)
-            last[:, c.moved] = day
+            habit[:, :, c.new] = model.moved_value(faded(c.old), faded(c.new), c.share[:, None], c.has_own)
+            last[:, c.new] = day
         if end - begin == 1 and always[begin]:
             # One stop that runs in every draw: the logit is a logistic. Same rule, less work.
-            loc = line.location[begin]
+            loc = habit_at[begin]
             value = habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
             probability = expit(fixed[:, :, begin] + params.loyalty * value)
             out[:, :, begin] = probability
@@ -204,14 +206,14 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
             continue
         u = np.empty((D, S, end - begin))
         for j, i in enumerate(range(begin, end)):
-            loc = line.location[i]
+            loc = habit_at[i]
             value = habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
             usable = active[:, i, None] & open_to[None, :, i]
             u[:, :, j] = np.where(usable, fixed[:, :, i] + params.loyalty * value, -np.inf)
         probability = model.choice_probabilities(u)
         out[:, :, begin:end] = probability
         for j, i in enumerate(range(begin, end)):
-            loc = line.location[i]
+            loc = habit_at[i]
             ran = active[:, i]
             # Decay to today again: a second visit the same day builds on the first, with no decay.
             value = habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)

@@ -57,12 +57,16 @@ async function work(deps: AppDeps, job: JobRow) {
   if (!vendor) return;
   const today = todayIn(vendor.timezone, now());
   const history = engineHistory(db, vendor.id, today);
+  const scenario = () => db.select().from(scenarios).where(eq(scenarios.id, job.scenario_id ?? '')).get();
+  const deleted = () => db.update(jobs).set({
+    status: 'failed', step: null, finished_at: now().toISOString(),
+    error_code: 'interrupted', error_message: 'The scenario was deleted.',
+  }).where(mine(job)).run();
+  if (job.kind === 'scenario' && !scenario()) return void deleted();
+
   step(deps, job, 'learning');
   const calibration = await ensureCalibration(deps, vendor.id, history, today);
   if (job.kind === 'calibration') return finish(deps, job);
-
-  const scenario = () => db.select().from(scenarios).where(eq(scenarios.id, job.scenario_id ?? '')).get();
-  if (!scenario()) throw new EngineError('failed', 'The scenario was deleted.');
   const { changes, summary } = job.input as JobInput;
   step(deps, job, 'simulating');
   const out = await deps.engine({
@@ -90,7 +94,8 @@ async function work(deps: AppDeps, job: JobRow) {
   const first = history.stops[0]!.date;
 
   db.transaction((tx) => {
-    if (!tx.select({ id: jobs.id }).from(jobs).where(mine(job)).get() || !scenario()) return;
+    if (!tx.select({ id: jobs.id }).from(jobs).where(mine(job)).get()) return;
+    if (!scenario()) return void deleted(); // Same connection, so this is inside the transaction.
     tx.insert(results).values({
       id: job.id, scenario_id: job.scenario_id!, calibration_snapshot_id: calibration.id,
       seed: out.seed, draws: out.draws,

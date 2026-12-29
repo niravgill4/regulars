@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CalibrationSummary, ScenarioChange, ScheduleSlot, Truck } from '@regulars/contracts';
-import { accuracyText, barPositions, countFormat, effectText, errorsByChange, missingText, moneyFormat, newDraft, oftenText, rainOptions, rangeText, slotKey, sortSlots, suggestName, summaryLine, toChange, toDraft, verdict } from '../lib/scenarios.ts';
+import { accuracyText, barPositions, countFormat, effectText, errorsByChange, localTimes, missingText, moneyFormat, newDraft, oftenText, rainOptions, rangeText, slotKey, sortSlots, suggestName, summaryLine, toChange, toDraft, verdict } from '../lib/scenarios.ts';
 
 const slot = (weekday: ScheduleSlot['weekday'], location_id: string, truck_id = 't1'): ScheduleSlot => ({ truck_id, location_id, weekday, start_time: '11:30', end_time: '14:00', share: 1 });
 const slots = [slot('Thu', 'a'), slot('Tue', 'b'), slot('Tue', 'b', 't2')];
@@ -40,6 +40,9 @@ describe('what the owner fills in', () => {
   });
   test('a stop that is not made every week says so', () => {
     expect([oftenText(1), oftenText(0.48), oftenText(0.02)]).toEqual([null, 'about 5 in 10 weeks', 'about 1 in 10 weeks']);
+  });
+  test('times read the way the device shows them', () => {
+    expect(localTimes('Move it, 16:00 to 21:30, up 8%').replaceAll('\u202f', ' ')).toBe('Move it, 4:00 PM to 9:30 PM, up 8%');
   });
   test('rain in the owner’s unit, keeping an unusual saved amount', () => {
     expect(rainOptions(false, '')[1]!.label).toBe('A steady shower, over 5 mm');
