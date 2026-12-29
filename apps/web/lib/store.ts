@@ -178,7 +178,7 @@ export class Store {
     if (session.state !== 'signed-in') return this.#stop(session.state);
     const { ownerId } = this.state.meta;
     if (ownerId && ownerId !== session.owner.id) return this.#stop('other-owner');
-    if (!ownerId) await this.setMeta({ ownerId: session.owner.id });
+    if (!ownerId) { await this.local.setOwner(vendorId, session.owner.id); await this.#changed(); }
 
     for (let change = nextToSend(this.state.changes); change; change = nextToSend(this.state.changes)) {
       const wait = (change.notBefore ?? 0) - Date.now();
@@ -188,10 +188,10 @@ export class Store {
         const sent = change;
         const old = this.#snapshot.stops.find((s) => s.id === sent.id);
         if (sent.method === 'delete' && old) this.#deleted.set(sent.id, old);
-        await this.local.settle(change.seq, (snapshot) => absorb(snapshot, sent, reply.data));
+        await this.local.settle(vendorId, change.seq, (snapshot) => absorb(snapshot, sent, reply.data));
       } else if (reply.kind === 'refused') {
         const { message, fields, existingId } = reply;
-        await this.local.replace({ ...change, problem: { message, fields, existingId } });
+        await this.local.amend({ ...change, problem: { message, fields, existingId } });
       } else return this.#stop(reply.kind);
       await this.#changed();
     }
@@ -229,7 +229,7 @@ export class Store {
       total = page.data.items.length ? page.data.total : 0;
     }
     if (!vendor.ok || !trucks.ok || !locations.ok) return 'unreachable';
-    await this.local.setSnapshot({ vendor: vendor.data, trucks: trucks.data.items, locations: locations.data.items, stops, pulledAt: new Date().toISOString() });
+    await this.local.setSnapshot(vendorId, { vendor: vendor.data, trucks: trucks.data.items, locations: locations.data.items, stops, pulledAt: new Date().toISOString() });
     await this.#changed();
     return null;
   }

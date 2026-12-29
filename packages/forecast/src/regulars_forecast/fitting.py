@@ -188,8 +188,8 @@ class Design:
         prior = -0.5 * (((z - self.mean) / self.sd) ** 2).sum(axis=1)
         return np.where(inside, total + prior, -np.inf)
 
-    def mode(self) -> np.ndarray:
-        """Most probable parameter vector."""
+    def mode(self, iterations: int = 500) -> np.ndarray:
+        """Most probable parameter vector. Fewer iterations give a rough one, much sooner."""
         dim, step = len(self.mean), 1e-4
         offsets = np.vstack([np.zeros(dim), step * np.eye(dim), -step * np.eye(dim)])
 
@@ -200,7 +200,7 @@ class Design:
             return -f[0], -(f[1:dim + 1] - f[dim + 1:]) / (2 * step)
 
         start = self.u_from_z(self.mean[None, :])[0]
-        found = minimize(negative, start, jac=True, method="L-BFGS-B", options={"maxiter": 500})
+        found = minimize(negative, start, jac=True, method="L-BFGS-B", options={"maxiter": iterations})
         return found.x
 
     def covariance_at(self, x: np.ndarray) -> np.ndarray:

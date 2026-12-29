@@ -53,6 +53,13 @@ export class Local {
 
   async replace(change: Change) { await (await this.#db).put('changes', change); }
 
+  /** Like replace, for a change that is still there. A cleared device gets nothing back. */
+  async amend(change: Change) {
+    const tx = (await this.#db).transaction('changes', 'readwrite');
+    if (await tx.store.get(change.seq)) await tx.store.put(change);
+    await tx.done;
+  }
+
   /** True when the change was still waiting, so removing it is a full undo. */
   async take(seq: number): Promise<boolean> {
     const tx = (await this.#db).transaction('changes', 'readwrite');
@@ -68,17 +75,33 @@ export class Local {
     await tx.done;
   }
 
+  // An answer from the server can arrive after the device was cleared (signing out, deleting everything).
+  // These three write it only while the device still holds that vendor, checked in the same step.
+
   /** The server accepted a change: drop it and keep the server's record, in one step. */
-  async settle(seq: number, update: (snapshot: Snapshot) => Snapshot) {
+  async settle(vendorId: string, seq: number, update: (snapshot: Snapshot) => Snapshot) {
     const tx = (await this.#db).transaction(['kv', 'changes'], 'readwrite');
     const kv = tx.objectStore('kv');
-    const snapshot = ((await kv.get('snapshot')) as Snapshot | undefined) ?? EMPTY;
-    await kv.put(update(snapshot), 'snapshot');
+    if (((await kv.get('meta')) as Meta | undefined)?.vendorId === vendorId) {
+      const snapshot = ((await kv.get('snapshot')) as Snapshot | undefined) ?? EMPTY;
+      await kv.put(update(snapshot), 'snapshot');
+    }
     await tx.objectStore('changes').delete(seq);
     await tx.done;
   }
 
-  async setSnapshot(snapshot: Snapshot) { await (await this.#db).put('kv', snapshot, 'snapshot'); }
+  async setSnapshot(vendorId: string, snapshot: Snapshot) {
+    const tx = (await this.#db).transaction('kv', 'readwrite');
+    if (((await tx.store.get('meta')) as Meta | undefined)?.vendorId === vendorId) await tx.store.put(snapshot, 'snapshot');
+    await tx.done;
+  }
+
+  async setOwner(vendorId: string, ownerId: string) {
+    const tx = (await this.#db).transaction('kv', 'readwrite');
+    const meta = (await tx.store.get('meta')) as Meta | undefined;
+    if (meta?.vendorId === vendorId) await tx.store.put({ ...meta, ownerId }, 'meta');
+    await tx.done;
+  }
 
   async clear() {
     const tx = (await this.#db).transaction(['kv', 'changes'], 'readwrite');

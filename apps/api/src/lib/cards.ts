@@ -1,5 +1,5 @@
 // Kept card visits, as the forecast engine gets them: who is the same code as whom, at which stop.
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { stops, visits } from '../db/schema.ts';
 
@@ -15,25 +15,22 @@ const DAYS_SENT = 180;
  */
 export async function engineCards(db: Db, vendorId: string, latest: string) {
   const since = new Date(Date.parse(`${latest}T00:00:00Z`) - DAYS_SENT * 86_400_000).toISOString().slice(0, 10);
-  const rows = await db.select({ stop_id: visits.stop_id, key: visits.customer_key }).from(visits)
-    .innerJoin(stops, eq(stops.id, visits.stop_id))
-    .where(and(eq(visits.vendor_id, vendorId), gte(stops.date, since)));
+  // Numbered and gathered by stop in the database, so a season of card sales is not sent here row by row.
+  const ranked = db.select({
+    stop_id: visits.stop_id,
+    number: sql<number>`(dense_rank() over (order by ${visits.customer_key}) - 1)::int`.as('number'),
+    untyped: sql<boolean>`starts_with(${visits.customer_key}, ${UNTYPED_CARD})`.as('untyped'),
+  }).from(visits).innerJoin(stops, eq(stops.id, visits.stop_id))
+    .where(and(eq(visits.vendor_id, vendorId), gte(stops.date, since))).as('ranked');
+  const rows = await db.select({
+    stop_id: ranked.stop_id,
+    cards: sql<number[]>`array_agg(${ranked.number} order by ${ranked.number})`,
+    untyped: sql<number[] | null>`array_agg(${ranked.number}) filter (where ${ranked.untyped})`,
+  }).from(ranked).groupBy(ranked.stop_id).orderBy(ranked.stop_id);
   if (!rows.length) {
     const [older] = await db.select({ id: visits.id }).from(visits).where(eq(visits.vendor_id, vendorId)).limit(1);
     if (!older) return undefined;
   }
-  const numbers = new Map<string, number>();
-  const untyped: number[] = [];
-  const byStop = new Map<string, number[]>();
-  for (const { stop_id, key } of rows) {
-    let number = numbers.get(key);
-    if (number === undefined) {
-      numbers.set(key, number = numbers.size);
-      if (key.startsWith(UNTYPED_CARD)) untyped.push(number);
-    }
-    const cards = byStop.get(stop_id);
-    if (cards) cards.push(number);
-    else byStop.set(stop_id, [number]);
-  }
-  return { card_visits: [...byStop].map(([stop_id, cards]) => ({ stop_id, cards })), untyped_cards: untyped };
+  const untyped = [...new Set(rows.flatMap((r) => r.untyped ?? []))].sort((a, b) => a - b);
+  return { card_visits: rows.map(({ stop_id, cards }) => ({ stop_id, cards })), untyped_cards: untyped };
 }

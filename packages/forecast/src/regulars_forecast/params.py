@@ -187,23 +187,11 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
     active = np.broadcast_to(line.active, (D, n))
     habit_at = line.location if line.habit_at is None else line.habit_at
     starts = np.flatnonzero(np.r_[True, line.day[1:] != line.day[:-1]]) if n else np.array([], dtype=int)
+    ends = np.r_[starts[1:], n] if n else starts
     always = active.all(axis=0) & open_to.all(axis=0)
-    for begin, end in zip(starts, np.r_[starts[1:], n]):
+
+    def one_day(begin: int, end: int) -> None:
         day = line.day[begin]
-        while carries and day >= carries[0].day:
-            c, carries = carries[0], carries[1:]
-            faded = lambda loc: habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
-            habit[:, :, c.new] = model.moved_value(faded(c.old), faded(c.new), c.share[:, None], c.has_own)
-            last[:, c.new] = day
-        if end - begin == 1 and always[begin]:
-            # One stop that runs in every draw: the logit is a logistic. Same rule, less work.
-            loc = habit_at[begin]
-            value = habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
-            probability = expit(fixed[:, :, begin] + params.loyalty * value)
-            out[:, :, begin] = probability
-            habit[:, :, loc] = model.habit_update(value, probability)
-            last[:, loc] = day
-            continue
         u = np.empty((D, S, end - begin))
         for j, i in enumerate(range(begin, end)):
             loc = habit_at[i]
@@ -220,6 +208,52 @@ def visit_probabilities(params: ParamSet, line: Timeline, price_index: np.ndarra
             habit[:, :, loc] = np.where(ran[:, None], model.habit_update(value, probability[:, :, j]),
                                         habit[:, :, loc])
             last[:, loc] = np.where(ran, day, last[:, loc])
+
+    def lone_stops(index: np.ndarray) -> None:
+        """Stops at different places, each the only one on its day and run in every draw. The logit
+        is then a logistic, and no stop here depends on another, so they are worked out together."""
+        locs, day = habit_at[index], line.day[index]
+        value = habit[:, :, locs] * np.exp((last[:, None, locs] - day) * fade[..., None])
+        probability = expit(fixed[:, :, index] + params.loyalty[..., None] * value)
+        out[:, :, index] = probability
+        habit[:, :, locs] = model.habit_update(value, probability)
+        last[:, locs] = day
+
+    if carries:
+        # A carry reads one place's habit and writes another's on a given day, so go in date order.
+        for begin, end in zip(starts, ends):
+            day = line.day[begin]
+            while carries and day >= carries[0].day:
+                c, carries = carries[0], carries[1:]
+                faded = lambda loc: habit[:, :, loc] * np.exp((last[:, loc, None] - day) * fade)
+                habit[:, :, c.new] = model.moved_value(faded(c.old), faded(c.new), c.share[:, None], c.has_own)
+                last[:, c.new] = day
+            if end - begin == 1 and always[begin]:
+                lone_stops(np.array([begin]))
+            else:
+                one_day(begin, end)
+        return out
+
+    # A day only depends on earlier days at the same places. So days are taken in rounds: each
+    # round holds the next day for every place, and most of a round is one array operation.
+    rounds: list[tuple[list, list]] = []
+    turn = [0] * L
+    for begin, end in zip(starts.tolist(), ends.tolist()):
+        places = habit_at[begin:end].tolist()
+        now = max(turn[place] for place in places)
+        if now == len(rounds):
+            rounds.append(([], []))
+        if end - begin == 1 and always[begin]:
+            rounds[now][0].append(begin)
+        else:
+            rounds[now][1].append((begin, end))
+        for place in places:
+            turn[place] = now + 1
+    for lone, shared in rounds:
+        if lone:
+            lone_stops(np.array(lone))
+        for begin, end in shared:
+            one_day(begin, end)
     return out
 
 

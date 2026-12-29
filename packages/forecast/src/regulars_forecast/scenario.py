@@ -5,7 +5,7 @@ from datetime import date
 
 import numpy as np
 
-from .calibration import STALE_AFTER_DAYS, Calibration, _simple_averages, shortfall
+from .calibration import STALE_AFTER_DAYS, Calibration, _recent, _simple_averages, shortfall
 from .data import History, hours_between
 from .errors import InvalidChange, NotEnoughData
 from .model import WEEKDAYS, daypart, moved_value
@@ -39,10 +39,14 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
     slots, moves = list(plan.slots), []
     price, rain = plan.price_change, plan.skip_rain_above_mm
     edited: list[tuple[int, PlannedSlot]] = []  # (change index, the slot it made)
-    notes = {"new_places": [], "new_times": [], "hours": False, "price_percent": None, "rain_mm": None,
+    notes = {"new_places": [], "new_times": [], "old_places": [], "old_times": [], "hours": False, "price_percent": None, "rain_mm": None,
              "moved": False}
-    served = {s.location_id for s in history.run_stops}
-    served_times = {(s.date.weekday(), daypart(s.start_time)) for s in history.run_stops}
+    # What the model learned from is the newest stops only, so a place last served before them is unseen to it.
+    places_of = lambda h: {s.location_id for s in h.run_stops}
+    times_of = lambda h: {(s.date.weekday(), daypart(s.start_time)) for s in h.run_stops}
+    learned = _recent(history)
+    served, served_times = places_of(learned), times_of(learned)
+    ever, ever_times = places_of(history), times_of(history)
 
     for index, change in enumerate(changes):
         def fail(message):
@@ -79,11 +83,13 @@ def apply_changes(history: History, plan: Plan, changes: list) -> tuple[Plan, di
             return found
 
         def new_ground(location, weekday, start):
-            if location.id not in served and location.name not in notes["new_places"]:
-                notes["new_places"].append(location.name or "the new location")
+            if location.id not in served:
+                listed = notes["old_places" if location.id in ever else "new_places"]
+                if location.name not in listed:
+                    listed.append(location.name or "the new location")
             when = (weekday, daypart(start))
             if when not in served_times:
-                notes["new_times"].append(f"{DAY_NAMES[WEEKDAYS[weekday]]} {when[1]}")
+                notes["old_times" if when in ever_times else "new_times"].append(f"{DAY_NAMES[WEEKDAYS[weekday]]} {when[1]}")
 
         def at_that_time(found, start):
             """With lunch and evening stops at one place, new hours belong to the nearer one."""
@@ -172,6 +178,10 @@ def _confidence(history: History, notes: dict) -> dict:
                for name in notes["new_places"]]
     reasons += [f"You have no record of {when} service, so that part is a rough guess."
                 for when in dict.fromkeys(notes["new_times"])]
+    reasons += [f"Your stops at {name} are older than the ones the model learns from, so it is judged "
+                "from your other stops." for name in notes["old_places"]]
+    reasons += [f"Your {when} stops are older than the ones the model learns from, so that part is a rough guess."
+                for when in dict.fromkeys(notes["old_times"])]
     if notes["price_percent"] is not None:
         reasons.append("Your records hold no price changes, so how people react to one is assumed.")
     if notes["rain_mm"] is not None and any(s.precip_mm is None for s in history.run_stops):
@@ -188,6 +198,8 @@ def _assumptions(notes: dict) -> tuple[list, dict]:
                      "with it. Your records can't measure this.")
     if notes["new_places"]:
         lines.append("A place with no stops yet is judged from your other stops, with a much wider range.")
+    if notes["old_places"]:
+        lines.append("A place with no recent stops is judged from your other stops, with a much wider range.")
     if notes["price_percent"] is not None:
         values["price_change_percent"] = notes["price_percent"]
         lines.append(f"Prices change by {notes['price_percent']:g}%. The average order moves by the same share, "

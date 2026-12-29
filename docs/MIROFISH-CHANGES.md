@@ -24,11 +24,12 @@ Rule: any future change must be added to this table, with its date, the files it
 
 ## How Regulars uses MiroFish
 
-- MiroFish runs as a separate service.
-- Regulars calls it over HTTP.
-- It is used only for persona and narrative work.
-- It is never used for numbers.
-- No Regulars code imports or copies MiroFish code today.
+- It does not use it today. Nothing runs or calls MiroFish, here or on the web.
+- No Regulars code imports or copies MiroFish code.
+- Result summaries come from a template, or from a language model called directly (the owner's choice, 2026-12-29).
+- If it is ever wired in: as a separate service called over HTTP, for persona and narrative work only, never for numbers.
+
+Checked on 2026-12-29 for the first deployment: the production build of the web app contains no MiroFish file or code.
 
 ## AGPL position
 

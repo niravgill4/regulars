@@ -225,6 +225,21 @@ describe('card codes', () => {
     expect(other.sample[0].customer_key).not.toBe((await stored(t)).sample[0].customer_key);
   });
 
+  // Without this, four digits and a card type could be guessed from an id by trying them all.
+  test('ids made from a file cannot be worked out without the secret', async () => {
+    const ids = async (cardKey: string) => {
+      const t = await world({ cardKey });
+      // The same vendor, location and file each time, so only the secret differs.
+      await t.query(`update locations set id = '00000000-0000-4000-8000-00000000000a' where id = '${t.location.id}'`);
+      await t.commit({ content: file, days: days('00000000-0000-4000-8000-00000000000a'), save_cards: true });
+      return (await t.query('select id from stops union all select id from visits order by id')).map((r) => r.id);
+    };
+    const first = await ids('one-secret');
+    expect(first).toHaveLength(4);
+    const other = await ids('another-secret');
+    expect(other.filter((id) => first.includes(id))).toEqual([]);
+  });
+
   test('the owner can delete it all, and only their own', async () => {
     const t = await world();
     await t.commit({ content: file, days: days(t.location.id), save_cards: true });

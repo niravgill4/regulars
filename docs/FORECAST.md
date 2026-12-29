@@ -37,6 +37,14 @@ Choices where the prompt left room:
 - Loyalty is a fixed strength. What grows with repeat visits and fades with gaps is habit.
 - Daily order counts are negative binomial. A sold-out stop counts as "at least this many".
 - Priors are in `priors.yaml`. The posterior is sampled with 64 Metropolis chains.
+- The fit, the backtest and the holdout use the newest 400 stops, in whole days (`MAX_FIT_STOPS`), so a run
+  stays inside the host's time limit after years of logging. The record's `data_stops_used` and
+  `data_locations_used` count that window, and an assumption on the result says how far back it goes. The data
+  state and the weekly pattern still come from the whole history.
+  A place or a time of day last served before the window is unseen to the model, and a what-if that uses it
+  is marked low-confidence.
+- Before the full test of whether the records hold customer groups, a short search looks for them. If it is
+  far from finding any (three times past the limit), the long search is skipped.
 - Order value and cancellation rates come straight from the history, outside the choice model.
 - Future event days are drawn at each location's past rate. Future weather is drawn from past days.
 - After a gap of more than 7 days with nothing logged, habit carries on from where it was left.

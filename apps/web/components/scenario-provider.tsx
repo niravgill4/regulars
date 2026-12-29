@@ -24,7 +24,7 @@ type Shared = {
   problems: Record<string, Problem>;
   model: ModelStatus | null;
   modelProblem: Problem | null;
-  loadModel: () => Promise<void>;
+  loadModel: (again?: boolean) => Promise<void>;
 };
 const Context = createContext<Shared | null>(null);
 export const useScenarios = () => useContext(Context)!;
@@ -141,7 +141,8 @@ export function ScenarioProvider({ children }: { children: React.ReactNode }) {
     return () => { stopped = true; clearTimeout(timer); };
   }, [base, following, loadOne, unfollow, toast, router]);
 
-  const loadModel = useCallback(async () => {
+  /** again: the owner pressed Try again, so a fit that failed is asked for once more. */
+  const loadModel = useCallback(async (again = false) => {
     if (!base) return;
     const get = () => call<ModelStatus>('GET', `${base}/model`);
     let reply = await get();
@@ -149,7 +150,8 @@ export function ScenarioProvider({ children }: { children: React.ReactNode }) {
     if (!reply.ok) return setModelProblem(why(reply));
     setModelProblem(null);
     // The model learns from new stops on its own. After a failure it waits for the owner to try again.
-    if (!reply.data.up_to_date && !isLearning(reply.data) && !(reply.data.run && isGoing(reply.data.run))) {
+    const failed = reply.data.run?.status === 'failed';
+    if (!reply.data.up_to_date && !isLearning(reply.data) && !(reply.data.run && isGoing(reply.data.run)) && (again || !failed)) {
       const started = await call<Run>('POST', `${base}/model/refresh`, { id: crypto.randomUUID() });
       if (latest.current !== base) return;
       if (!started.ok) setModelProblem(why(started));
@@ -164,7 +166,10 @@ export function ScenarioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!base || !learning) return;
     let stopped = false;
-    const timer = setInterval(() => void call<ModelStatus>('GET', `${base}/model`).then((reply) => { if (reply.ok && !stopped) setModel(reply.data); }), 2000);
+    const timer = setInterval(() => {
+      if (document.hidden) return; // Each look costs the free database some of its monthly transfer.
+      void call<ModelStatus>('GET', `${base}/model`).then((reply) => { if (reply.ok && !stopped) setModel(reply.data); });
+    }, 2000);
     return () => { stopped = true; clearInterval(timer); };
   }, [base, learning]);
 

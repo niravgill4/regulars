@@ -26,13 +26,13 @@ export function ModelStatusBlock() {
       <section aria-labelledby="model">
         <h2 id="model" className="text-lead">Forecasts need a connection</h2>
         <FieldError>{modelProblem.message}</FieldError>
-        <Button kind="quiet" className="mt-4" onClick={() => void loadModel()}>Try again</Button>
+        <Button kind="quiet" className="mt-4" onClick={() => void loadModel(true)}>Try again</Button>
       </section>
     );
   }
   if (!model) return <div role="status" aria-label="Loading the model’s status"><Skeleton className="h-6 w-56" /><Skeleton className="mt-3 h-6 w-64" /></div>;
   if (isLearning(model)) return <Learning missing={model.missing} />;
-  return <Known model={model} problem={modelProblem?.message} retry={() => void loadModel()} />;
+  return <Known model={model} problem={modelProblem?.message} retry={() => void loadModel(true)} />;
 }
 
 function Known({ model, problem, retry }: { model: ModelStatus; problem?: string; retry: () => void }) {

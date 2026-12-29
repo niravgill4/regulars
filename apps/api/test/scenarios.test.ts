@@ -317,6 +317,28 @@ describe('the job queue', () => {
     expect((await w.call('GET', path)).body.run.error.code).toBe('interrupted');
   });
 
+  it('runs one job at a time for a business, so the same fit is not made twice', async () => {
+    const w = await world();
+    const first = await w.run((await w.create()).path);
+    const second = await w.run((await w.create([{ type: 'change_prices', percent: 10 }], 'Prices up')).path);
+    await w.db.update(jobs).set({ status: 'running', attempts: 1, heartbeat_at: NOW.toISOString() }).where(eq(jobs.id, first.id));
+    expect(await runNextJob(w.deps)).toBe(false);
+    await w.db.update(jobs).set({ status: 'done' }).where(eq(jobs.id, first.id));
+    expect(await runNextJob(w.deps)).toBe(true);
+    expect((await w.db.select().from(jobs).where(eq(jobs.id, second.id)))[0]!.status).toBe('done');
+  });
+
+  // The app asks for a fit whenever the model is out of date, unless the last one failed.
+  it('stops reporting a failed fit once there are new stops, so the app tries again', async () => {
+    const w = await world((request) => (request.command === 'calibrate' ? Promise.reject(new EngineError('failed', 'boom')) : cached(request)));
+    await w.call('POST', `${base}/model/refresh`, { id: randomUUID() });
+    await w.drain();
+    expect((await w.call('GET', `${base}/model`)).body.run).toMatchObject({ status: 'failed' });
+    const stop = brewery.stops.at(-1)!;
+    await w.call('POST', `${base}/stops`, { ...stop, id: randomUUID(), date: '2026-12-28', weather: undefined });
+    expect((await w.call('GET', `${base}/model`)).body.run).toBeNull();
+  });
+
   it('leaves a job that is still alive alone', async () => {
     const w = await world();
     const { path } = await w.create();

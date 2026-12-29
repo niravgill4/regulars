@@ -1,7 +1,7 @@
 // Runs queued jobs one at a time. A job is claimed with a conditional update and kept alive with
 // a heartbeat, so one left behind by a stopped process is picked up again. Results take the job's
 // id, so running a job twice can't make two of them.
-import { and, asc, eq, lt, or } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, notInArray, or, sql } from 'drizzle-orm';
 import { FORECAST_WEEKS, type ScenarioChange } from '@regulars/contracts';
 import type { Db, Tx } from '../db/client.ts';
 import { jobs, locations, results, scenarios, vendors } from '../db/schema.ts';
@@ -23,8 +23,9 @@ export type JobInput = { changes: ScenarioChange[]; summary: string[] };
 async function claim({ db, now }: AppDeps): Promise<JobRow | undefined> {
   const cutoff = new Date(now().getTime() - LEASE_MS).toISOString();
   const abandoned = and(eq(jobs.status, 'running'), lt(jobs.heartbeat_at, cutoff));
-  // Rows another worker is claiming are skipped, so two never take the same job.
+  // Claims take turns. One business has one job running at a time: two would each make the same slow fit.
   return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('regulars:claim'))`);
     for (const job of await tx.select().from(jobs).where(abandoned).for('update', { skipLocked: true })) {
       if (job.attempts < MAX_ATTEMPTS) continue;
       await tx.update(jobs).set({
@@ -33,7 +34,10 @@ async function claim({ db, now }: AppDeps): Promise<JobRow | undefined> {
       }).where(eq(jobs.id, job.id));
       if (job.scenario_id) await tx.update(scenarios).set({ status: 'failed' }).where(eq(scenarios.id, job.scenario_id));
     }
-    const [next] = await tx.select().from(jobs).where(or(eq(jobs.status, 'queued'), abandoned))
+    const busy = tx.select({ vendor_id: jobs.vendor_id }).from(jobs)
+      .where(and(eq(jobs.status, 'running'), gte(jobs.heartbeat_at, cutoff)));
+    const [next] = await tx.select().from(jobs)
+      .where(and(or(eq(jobs.status, 'queued'), abandoned), notInArray(jobs.vendor_id, busy)))
       .orderBy(asc(jobs.created_at), asc(jobs.seq)).limit(1).for('update', { skipLocked: true });
     if (!next) return undefined;
     const [taken] = await tx.update(jobs).set({ status: 'running', attempts: next.attempts + 1, heartbeat_at: now().toISOString() })

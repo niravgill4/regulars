@@ -156,3 +156,20 @@ Backtest, seed 7, last 8 weeks held out:
 - Deleting lists what will go, with counts, and offers a copy first. The device is only cleared once the server has said yes.
 - Card visits moved from Data to Privacy.
 - Browser tests cover every state with a stand-in for the account endpoints, at 320, 375 and 1280 px with axe. One more downloads, switches and deletes through the real API.
+
+## Phase 8: hardening and launch checks, 2026-12-29
+| Part | Model |
+|---|---|
+| Load and cost checks, fixes, AGPL and licence check, docs | Claude Sonnet 5.6, high effort |
+| Independent security review and reliability review | Claude Sonnet 5.6 (two subagents) |
+
+The owner replaced the five-owner beta with one user, the owner, on a real web address. Nothing was deployed here.
+
+- **Speed (10.1).** Logging a stop took 13 ms and listing stops 36 ms with 25,000 card sales. On a slowed phone (4x CPU, 9 Mbit/s, 170 ms) the home and analytics pages were usable in 1.1 to 1.3 s against a local server. A simulation after fitting took about 1 s. Fitting took 128 to 240 s on that history, too close to the 300 s limit, and now takes about 60 s (see `FORECAST.md`). The first run on a new history is therefore slower than the 60 s target on a large or three-truck history.
+- **Cost (10.2).** Summaries: at most two model calls per result, cached, and none without a key. Runs are capped at 20 a day. Card figures and calibration status no longer move whole records out of the database on each look.
+- **Security.** One medium finding: card digits could be worked out from visit ids, now keyed with `CARD_KEY`. Three low: records could come back after sign-out (fixed), no security headers (added), and someone who knows the owner's address can use up sign-in mail (open, see `HOSTING.md`). `npm audit --omit=dev` found nothing; four moderate notices come from a development tool.
+- **Reliability, fixed:** two fits could run at once, a failed fit was retried on every visit, a large export crashed, and timestamps ending in `UTC` or `GMT` were not moved to local time. Analytics compared a part week with whole ones.
+- **AGPL.** The production build holds no MiroFish code. No GPL or AGPL package is installed. `sharp` brings LGPL `libvips`, unmodified.
+- **Part 12.** Checked in a browser on the production build: sign in, set up three places, import 20 weeks of sales, read the forecast, run a what-if. Partly met: 12.6, because daily totals cannot recover group sizes or splits (see `FORECAST.md`).
+- **Not checked:** Vercel, Neon, Resend, a real till export, a real language model, live weather, Safari, Firefox, a real phone, a screen reader. Weather missed just after an import is not fetched again.
+

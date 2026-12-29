@@ -66,7 +66,7 @@ export function toRun(job: JobRow): Run {
   };
 }
 
-export function toCalibration(row: typeof calibrationRecords.$inferSelect): CalibrationSummary {
+export function toCalibration(row: Pick<typeof calibrationRecords.$inferSelect, keyof CalibrationSummary>): CalibrationSummary {
   const { run_at, holdout_weeks, mape_revenue, mape_stops, mape_regular_visits, coverage_p10_p90, bias,
     data_stops_used, data_locations_used, status } = row;
   return {

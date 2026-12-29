@@ -20,6 +20,11 @@ READY_WEEKS, READY_STOPS, READY_LOCATIONS, READY_MAPE = 12, 30, 3, 0.25
 STALE_AFTER_DAYS = 28
 MIN_TRAINING_STOPS = 10
 MODEL_VERSION = 1
+# Fitting time grows with the number of stops, and the web host stops a request after 300 seconds.
+# 400 is over a year of one truck out most days. The fit learns nothing about seasons to lose.
+MAX_FIT_STOPS = 400
+# The test for splitting customers into groups needs a slow search only when a quick one comes near.
+ROUGH_ITERATIONS, CLEARLY_NOT = 40, 3.0
 # Coming weeks kept with the calibration. More than the 12 shown, so there are still 12 ahead
 # of today when a calibration is a while old.
 NEXT_WEEKS = 64
@@ -103,9 +108,14 @@ def candidate_segments(history: History) -> list[str]:
 def _choose_groups(history: History) -> dict:
     names = candidate_segments(history)
     design = Design(history, history.run_stops, names)
-    at_mode = design.params(design.mode()[None, :])
-    errors = share_standard_errors(at_mode, history, history.run_stops)
     limit = load_priors().identification["max_share_standard_error"]
+
+    def errors_at(mode):
+        return share_standard_errors(design.params(mode[None, :]), history, history.run_stops)
+
+    errors = errors_at(design.mode(ROUGH_ITERATIONS))
+    if max(errors) <= CLEARLY_NOT * limit:
+        errors = errors_at(design.mode())
     split = max(errors) <= limit
     reason = ("The history can tell the groups apart." if split else
               "Your daily totals can't tell different kinds of customers apart, so everyone is counted as one group.")
@@ -224,6 +234,15 @@ ASSUMPTIONS = [
 ]
 
 
+def _recent(history: History) -> History:
+    """The part of the history the model is fitted on: whole days, back far enough for MAX_FIT_STOPS."""
+    if len(history.run_stops) <= MAX_FIT_STOPS:
+        return history
+    since = history.run_stops[-MAX_FIT_STOPS].date
+    return History(list(history.locations.values()), list(history.trucks.values()),
+                   [s for s in history.stops if s.date >= since])
+
+
 def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) -> Calibration:
     history = history.up_to(as_of)
     run = history.run_stops
@@ -254,9 +273,12 @@ def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) ->
     if len(history.location_ids) > places:
         limitations.append("location_without_history")
 
-    result.groups = _choose_groups(history)
+    fitted_on = _recent(history)
+    record.update(data_stops_used=len(fitted_on.run_stops),
+                  data_locations_used=len({s.location_id for s in fitted_on.run_stops}))
+    result.groups = _choose_groups(fitted_on)
     segments = result.groups["segments"]
-    tested = _backtest(history, segments, seed, draws)
+    tested = _backtest(fitted_on, segments, seed, draws)
     if tested is None:
         limitations.append("no_backtest")
     else:
@@ -270,7 +292,7 @@ def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) ->
         if tested["widening"] > 1:
             limitations.append("ranges_widened")
 
-    fitted = fit(history, run, segments, seed=seed, draws=draws)
+    fitted = fit(fitted_on, fitted_on.run_stops, segments, seed=seed, draws=draws)
     result.params = fitted.params
     result.data_state = data_state(weeks, len(run), places, record["mape_revenue"])
     record["status"] = "stale" if stale else result.data_state
@@ -283,13 +305,18 @@ def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) ->
     if record["mape_revenue"] is not None and record["mape_revenue"] >= READY_MAPE:
         limitations.append("high_error")
     result.limitations = limitations
-    result.parameter_ranges = _ranges(fitted.params, Design(history, run, segments))
-    result.regulars = None if places == 1 else _regulars(history, fitted.params)
+    result.parameter_ranges = _ranges(fitted.params, Design(fitted_on, fitted_on.run_stops, segments))
+    result.regulars = None if places == 1 else _regulars(fitted_on, fitted.params)
     if history.has_sales:
         result.weekly_sales = {
             "past": [] if tested is None else tested["past"],
             "next": _next_weeks(history, fitted.params, as_of, seed, result.range_widening)}
     result.assumptions = list(ASSUMPTIONS)
+    if len(fitted_on.run_stops) < len(run):
+        since = fitted_on.run_stops[0].date
+        result.assumptions.append(
+            f"To keep runs quick, the model learns from your most recent {len(fitted_on.run_stops)} stops, "
+            f"back to {since:%B} {since.day}, {since.year}.")
     if not result.groups["split"]:
         result.assumptions.append(result.groups["reason"])
     if revenue_only:
