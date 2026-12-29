@@ -6,9 +6,10 @@ const weeks = (dates: string[]) => (Date.parse(dates.at(-1)!) - Date.parse(dates
 
 describe('synthetic vendors', () => {
   it('load through the API, and loading again adds nothing', async () => {
-    const { app, call } = setup();
-    const first = await loadFixtures(app);
-    const again = await loadFixtures(app);
+    const { app, call, cookie } = setup();
+    const headers = { cookie: await cookie() };
+    const first = await loadFixtures(app, headers);
+    const again = await loadFixtures(app, headers);
     expect(again.map((r) => [r.created, r.unchanged])).toEqual(first.map((r) => [0, r.created]));
     for (const [i, slug] of FIXTURES.entries()) {
       const res = await call('GET', `/api/vendors/${first[i]!.vendorId}/stops?limit=1000`);

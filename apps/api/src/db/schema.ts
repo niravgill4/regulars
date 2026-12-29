@@ -16,8 +16,32 @@ const json = (column: string) => text(column, { mode: 'json' });
 const bool = (column: string) => integer(column, { mode: 'boolean' });
 const vendorRef = () => text('vendor_id').notNull().references(() => vendors.id, { onDelete: 'cascade' });
 
+/** One account. Its email address is how it signs in. */
+export const owners = sqliteTable('owners', {
+  id: id(),
+  email: text('email').notNull().unique(),
+  created_at: createdAt(),
+});
+
+/** Emailed sign-in links that have not been used. */
+export const signInLinks = sqliteTable('sign_in_links', {
+  token_hash: text('token_hash').primaryKey(),
+  email: text('email').notNull(),
+  created_at: createdAt(),
+  expires_at: text('expires_at').notNull(),
+}, (t) => [index('sign_in_links_email').on(t.email)]);
+
+export const sessions = sqliteTable('sessions', {
+  token_hash: text('token_hash').primaryKey(),
+  owner_id: text('owner_id').notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  created_at: createdAt(),
+  expires_at: text('expires_at').notNull(),
+});
+
 export const vendors = sqliteTable('vendors', {
   id: id(),
+  /** Null only for rows made before sign-in existed. Nobody can see those. */
+  owner_id: text('owner_id').references(() => owners.id),
   name: text('name').notNull(),
   timezone: text('timezone').notNull(),
   currency: text('currency').notNull(),
@@ -26,7 +50,7 @@ export const vendors = sqliteTable('vendors', {
   create_hash: text('create_hash').notNull(),
   created_at: createdAt(),
   updated_at: updatedAt(),
-});
+}, (t) => [index('vendors_owner').on(t.owner_id)]);
 
 export const trucks = sqliteTable('trucks', {
   id: id(),

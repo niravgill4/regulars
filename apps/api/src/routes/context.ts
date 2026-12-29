@@ -1,11 +1,38 @@
 import type { Context } from 'hono';
-import { eq } from 'drizzle-orm';
+import { getCookie } from 'hono/cookie';
+import { and, eq } from 'drizzle-orm';
+import type { Owner } from '@regulars/contracts';
+import { sessionOwner } from '../auth.ts';
 import type { Db } from '../db/client.ts';
 import { vendors } from '../db/schema.ts';
+import type { EmailSender } from '../email/sender.ts';
 import { HttpError, notFound } from '../lib/errors.ts';
 import type { WeatherProvider } from '../weather/provider.ts';
 
-export type AppDeps = { db: Db; weather: WeatherProvider | null; now: () => Date };
+export type AppDeps = {
+  db: Db;
+  weather: WeatherProvider | null;
+  now: () => Date;
+  email: EmailSender;
+  /** Where the web app runs. Sign-in links point here. */
+  appUrl: string;
+};
+
+export const SESSION_COOKIE = 'regulars_session';
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    /** Set on every /api route except the ones that are open in app.ts. */
+    owner: Owner;
+  }
+}
+
+export function requireOwner({ db, now }: AppDeps, c: Context): Owner {
+  const token = getCookie(c, SESSION_COOKIE);
+  const owner = token ? sessionOwner(db, token, now()) : undefined;
+  if (!owner) throw new HttpError(401, 'unauthorized', 'Sign in to continue.');
+  return owner;
+}
 
 export async function body(c: Context): Promise<unknown> {
   try {
@@ -15,9 +42,10 @@ export async function body(c: Context): Promise<unknown> {
   }
 }
 
-/** The one place a request is tied to a vendor. Sign-in checks belong here when auth is added. */
+/** The one place a request is tied to a vendor. Another owner's vendor looks the same as a missing one. */
 export function requireVendor(db: Db, c: Context) {
-  const vendor = db.select().from(vendors).where(eq(vendors.id, c.req.param('vendorId') ?? '')).get();
+  const vendor = db.select().from(vendors)
+    .where(and(eq(vendors.id, c.req.param('vendorId') ?? ''), eq(vendors.owner_id, c.get('owner').id))).get();
   if (!vendor) throw notFound('vendor');
   return vendor;
 }
