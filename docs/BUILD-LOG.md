@@ -137,3 +137,13 @@ Backtest, seed 7, last 8 weeks held out:
 - Settings could not change the truck's name, timezone or currency before. It can now, and it takes the most orders an hour.
 - Checked by eye with three plans run on the real engine over the brewery fixture, and by browser tests at 320, 375 and 1280 px with axe.
 - Not checked: Safari, Firefox, a real phone, a screen reader.
+
+## Export, delete and privacy (Phase 7, API half), 2026-12-29
+| Part | Model |
+|---|---|
+| Account export, deletion, privacy settings, tests, `PRIVACY.md` | Claude Sonnet 5.6, high effort |
+
+- Tests written first. Deletion was only ever run on made-up data in an in-memory database.
+- Reviewed by a second Claude agent, which found four defects; they are fixed, each with a test.
+- The screens for these come in their own change.
+- Not checked: a download or a deletion on the hosted app, which is not deployed yet.

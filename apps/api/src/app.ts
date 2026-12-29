@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { LOCAL_HOSTS } from './settings.ts';
 import { HttpError } from './lib/errors.ts';
 import { gunzip } from './lib/gunzip.ts';
+import { accountRoutes } from './routes/account.ts';
 import { authRoutes } from './routes/auth.ts';
 import { modelRoutes } from './routes/model.ts';
 import { scenarioRoutes } from './routes/scenarios.ts';
@@ -62,6 +63,7 @@ export function createApp(deps: AppDeps) {
 
   app.get('/health', (c) => c.json({ status: 'ok', service: 'regulars-api' }));
   app.route('/api/auth', authRoutes(deps));
+  app.route('/api/account', accountRoutes(deps));
   app.route('/api/vendors', vendorRoutes(deps));
   app.route('/api/vendors/:vendorId/trucks', placeRoutes(deps, 'truck'));
   app.route('/api/vendors/:vendorId/locations', placeRoutes(deps, 'location'));
