@@ -104,9 +104,11 @@ function chooseOrder(dates: (DateParts | null)[], preset: Preset, options: ReadO
 }
 
 export function readExport(content: string, options: ReadOptions): Reading {
-  const { headers, rows } = table(content);
+  const { headers, rows: read } = table(content);
   const preset = options.format ? PRESETS[options.format] : detect(headers);
   const kind = options.kind ?? preset.kind;
+  // Our own download puts a ' before text a spreadsheet would run as a formula. It comes off again.
+  const rows = kind === 'stops' ? read.map(({ row, cells }) => ({ row, cells: cells.map((c) => c.replace(/^'(?=[=+\-@])/, '')) })) : read;
   const columns = chooseColumns(headers, preset, options.columns);
   const missing = (['date', 'amount'] as const).filter((f) => !columns[f]);
 

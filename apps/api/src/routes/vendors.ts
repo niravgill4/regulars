@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { vendorCreate, vendorPatch } from '@regulars/contracts';
-import { calibrationRecords, jobs, scenarios, stops, vendors } from '../db/schema.ts';
+import { vendors } from '../db/schema.ts';
+import { eraseVendor } from '../lib/erase.ts';
 import { parse } from '../lib/errors.ts';
 import { hashCreate, idConflict, publicRow, replayed } from '../lib/records.ts';
 import { body, requireVendor, type AppDeps } from './context.ts';
@@ -47,15 +48,7 @@ export function vendorRoutes({ db, now }: AppDeps) {
       const [mine] = await db.select({ id: vendors.id }).from(vendors)
         .where(and(eq(vendors.id, id), eq(vendors.owner_id, c.get('owner').id)));
       // 204 either way, so a repeated delete works and nothing is learned about other owners.
-      if (mine) await db.transaction(async (tx) => {
-        // Jobs first, the order the worker takes them in, so the two can't deadlock.
-        await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.vendor_id, id)).for('update');
-        // Order matters: stops point at trucks and locations, results point at calibration records.
-        await tx.delete(stops).where(eq(stops.vendor_id, id));
-        await tx.delete(scenarios).where(eq(scenarios.vendor_id, id));
-        await tx.delete(calibrationRecords).where(eq(calibrationRecords.vendor_id, id));
-        await tx.delete(vendors).where(eq(vendors.id, id));
-      });
+      if (mine) await db.transaction((tx) => eraseVendor(tx, id));
       return c.body(null, 204);
     });
 }

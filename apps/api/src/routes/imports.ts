@@ -9,6 +9,7 @@ import type { Db } from '../db/client.ts';
 import { locations, stops, trucks, vendors, visits } from '../db/schema.ts';
 import { HttpError, invalid, parse } from '../lib/errors.ts';
 import { UNTYPED_CARD } from '../lib/cards.ts';
+import { privacyOf } from '../lib/privacy.ts';
 import { hashCreate } from '../lib/records.ts';
 import { todayIn, utcOffset } from '../lib/time.ts';
 import { lookupWeather } from '../weather/service.ts';
@@ -230,9 +231,11 @@ export function importRoutes(deps: AppDeps) {
     const queue = rows.filter((r) => !r.weather_source && !r.cancelled);
     await Promise.all(Array.from({ length: WEATHER_AT_ONCE }, async () => {
       for (let row = queue.shift(); row; row = queue.shift()) {
+        // Asked for each stop: the owner can switch weather off, or delete the account, while this runs.
+        if (!(await privacyOf(db, vendor.owner_id)).weather_lookup) return;
         const location = where.get(row.location_id)!;
         const found = await lookupWeather(deps, {
-          lat: location.lat, lng: location.lng, date: row.date, timezone: vendor.timezone,
+          ownerId: vendor.owner_id, lat: location.lat, lng: location.lng, date: row.date, timezone: vendor.timezone,
           start: row.start_time ?? null, end: row.end_time ?? null,
         });
         // Only if nobody has given or changed anything in the meantime.

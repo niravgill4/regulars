@@ -125,3 +125,12 @@ Backtest, seed 7, last 8 weeks held out:
 - Not checked: a real phone, Safari or Firefox. Browser tests run in Chromium at phone and desktop sizes.
 - Left out: a dark version, and copying a plan (changing a finished plan already makes a new one).
 - Results stored before this change have no likelihood curve until they are run again. The model refits once by itself.
+
+## Export, delete and privacy (Phase 7, API half), 2026-12-29
+| Part | Model |
+|---|---|
+| Account export, deletion, privacy settings, tests, `PRIVACY.md` | Claude Sonnet 5.6, high effort |
+
+- Tests written first. Deletion was only ever run on made-up data in an in-memory database.
+- The screens come with the Compare view, in their own change.
+- Not checked: a download or a deletion on the hosted app, which is not deployed yet.

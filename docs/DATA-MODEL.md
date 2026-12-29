@@ -4,7 +4,7 @@ Source of truth: `apps/api/src/db/schema.ts`. Money is integer cents. Dates are 
 
 | Table | Holds | API in Phase 1 |
 |---|---|---|
-| owners, sign_in_links, sessions | Accounts and sign-in. Tokens are stored as hashes | `/api/auth` |
+| owners, sign_in_links, sessions | Accounts, privacy settings and sign-in. Tokens are stored as hashes | `/api/auth`, `/api/account` |
 | vendors, trucks, locations, stops | The owner's records | Yes |
 | visits | Optional card codes (see DECISIONS.md) | Written by imports, read and deleted at `/card-visits` |
 | calibration_records, scenarios, results | Model output and what-ifs | `/model`, `/scenarios` |

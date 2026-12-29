@@ -5,6 +5,7 @@ import { locations, stops, trucks, vendors } from '../db/schema.ts';
 import { HttpError, invalid, notFound, parse } from '../lib/errors.ts';
 import { hashCreate, idConflict, replayed } from '../lib/records.ts';
 import { todayIn, utcOffset } from '../lib/time.ts';
+import { privacyOf } from '../lib/privacy.ts';
 import { lookupWeather } from '../weather/service.ts';
 import { body, requireVendor, type AppDeps } from './context.ts';
 
@@ -56,10 +57,12 @@ export function stopRoutes(deps: AppDeps) {
     }
   }
 
-  const autoWeather = (vendor: Vendor, location: typeof locations.$inferSelect, row: Pick<Row, 'date' | 'start_time' | 'end_time'>) =>
-    lookupWeather(deps, {
-      lat: location.lat, lng: location.lng, date: row.date, timezone: vendor.timezone, start: row.start_time, end: row.end_time,
+  async function autoWeather(vendor: Vendor, location: typeof locations.$inferSelect, row: Pick<Row, 'date' | 'start_time' | 'end_time'>) {
+    if (!(await privacyOf(db, vendor.owner_id)).weather_lookup) return null;
+    return lookupWeather(deps, {
+      ownerId: vendor.owner_id, lat: location.lat, lng: location.lng, date: row.date, timezone: vendor.timezone, start: row.start_time, end: row.end_time,
     });
+  }
 
   const manualWeather = (weather: object | undefined) =>
     weather && Object.keys(weather).length ? { ...weather, weather_source: 'manual' as const } : null;
