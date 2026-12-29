@@ -14,6 +14,8 @@ JSON in on stdin, JSON out on stdout: `uv run python -m regulars_forecast`.
 |---|---|
 | `{"command":"calibrate","history":H,"as_of":"2026-12-28","seed":7,"draws":500}` | data state, calibration record, limitations, assumptions, parameter ranges, `parameter_draws` |
 | `{"command":"forecast","history":H,"calibration":<the above>,"weeks":12,"as_of":"2026-12-28"}` | P10/P50/P90 weekly sales, stops, orders, retention at 4 and 12 weeks, by group and location |
+| `{"command":"plan","history":H,"changes":[...],"as_of":"2026-12-28"}` | the weekly pattern, what Learning still needs, simple averages; with `changes`, the pattern afterwards. Fits nothing |
+| `{"command":"scenario","history":H,"calibration":C,"changes":[...],"weeks":12,"as_of":"2026-12-28"}` | baseline, scenario and paired differences, by location, confidence, assumptions |
 
 `H` is `{"locations":[{id,type,name}],"trucks":[{id,capacity_per_hour}],"stops":[...]}`. Stops use the
 API's field names, with `precip_mm` at the top level. Exit code 0 is success, 1 a bad request, 2 not enough
@@ -77,9 +79,20 @@ by about as much. `diagnostics.mape_revenue_for_stops_that_ran` gives the error 
 called-off stops known. It is small. The record's `mape_revenue` is the honest forecasting error and is
 what the screens should show.
 
-## Left for Phase 5
-- Mapping the scenario changes of 5.8 onto a `Plan` (`carry_over`, `without_location`, `price_change`,
-  `skip_rain_above_mm` exist). A location added since calibration already gets a wide estimate.
-- The job queue and API route that run `calibrate` and `forecast` and store the records.
-- The `regulars` table: fill it from `result.regulars` and `parameter_ranges`.
+## What-ifs (5.8)
+
+`scenario.py` turns each change into an edit of the weekly pattern. Both sides are simulated with the same
+random numbers, so a scenario with no changes equals the baseline exactly.
+
+- A moved stop gets its own pull and habit at the new place: a share of the old place plus the rest of the
+  new one. The share is drawn per draw from 60% to 90%, because no history of stops can measure it. A place
+  the truck already serves never draws less than it does now.
+- A place with no record takes the typical effect of the others, with a wide spread, and marks the answer
+  low-confidence. So do price changes and a weekday and daypart never served.
+- Only lunch (before 15:00) and evening are told apart. New hours within one of them change only capacity.
+- A stop that would overlap another of the same truck is refused.
+- Menu changes are not modelled: the records hold no menu.
+
+## Left for later
+- The `regulars` table: nothing fills it. The one headcount figure is read from the calibration record.
 - A weather forecast, when there is one, goes in `Plan.forecast_precip_mm`.

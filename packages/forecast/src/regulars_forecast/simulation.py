@@ -12,12 +12,15 @@ import numpy as np
 
 from .data import NO_EVENT, History, Stop, hours_between
 from .model import SLOT_KEYS, daypart, slot_key
-from .params import ParamSet, Timeline, visit_probabilities
+from .params import Carry, ParamSet, Timeline, visit_probabilities
 from .priors import load_priors
 from .sales import Cancellations, OrderValue
 
 LOOKBACK_WEEKS = 8
 ACTIVE_WINDOW_WEEKS = 4
+# The share of the old place's pull that follows a moved stop (build prompt 5.8). One
+# history of stops can't measure it, so every draw takes its own value from this range.
+CARRYOVER = (0.6, 0.9)
 
 
 def _number(text: str) -> int:
@@ -42,6 +45,17 @@ class PlannedSlot:
     high: float = 1.0
     on: date | None = None           # set for a dated slot; None repeats every week
     event_flag: str | None = None    # None: draw it at the rate seen at this location
+    params_key: str | None = None    # set for a moved stop: whose pull and habit it uses
+    draws_key: str | None = None     # ties a moved stop's luck to the stop it replaces
+
+
+@dataclass(frozen=True)
+class Move:
+    """A stop moved from one place to another. key names the moved stop's own pull and habit."""
+    key: str
+    from_id: str
+    to_id: str
+    weekday: int
 
 
 def _overlapping(stops: list) -> list[list]:
@@ -72,6 +86,7 @@ class Plan:
     skip_rain_above_mm: float | None = None
     forecast_precip_mm: dict = field(default_factory=dict)
     cancellations: bool = True                      # False when it is known which stops ran
+    moves: tuple[Move, ...] = ()
 
     def days(self, weeks: int) -> list[date]:
         return [self.start + timedelta(days=i) for i in range(weeks * 7)]
@@ -154,7 +169,15 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
     added = [l for l in history.location_ids if l not in params.location_ids]
     if added:
         params = params.add_locations(history, added, seed)
-    location_ids = params.location_ids
+    carried = []
+    for move in plan.moves:
+        share = _rng(seed, 7, move.from_id, move.to_id, move.weekday).uniform(*CARRYOVER, params.draws)
+        has_own = any(s.location_id == move.to_id for s in history.run_stops)
+        params = params.add_moved(move.key, move.from_id, move.to_id, share, has_own)
+        carried.append(Carry(params.location_ids.index(move.key), params.location_ids.index(move.from_id),
+                             params.location_ids.index(move.to_id), share, has_own, plan.start.toordinal()))
+    # Real places only: a moved stop's sales are counted at the place it moved to.
+    location_ids = [l for l in params.location_ids if l in history.locations]
     D, S, L = params.draws, len(params.segments), len(location_ids)
     order_value = OrderValue.fit(history, location_ids, priors)
     cancels = Cancellations.fit(history, location_ids, priors)
@@ -184,7 +207,7 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
             loc = location_ids.index(slot.location_id)
             chance = cancels.other[loc]
             chance = np.where(precip[day] >= cancels.heavy_rain_mm, 1 - (1 - chance) * (1 - cancels.weather), chance)
-            u = _rng(seed, 3, day.toordinal(), slot.group, slot.location_id).random(D)
+            u = _rng(seed, 3, day.toordinal(), slot.group, slot.draws_key or slot.location_id).random(D)
             active = planned & (u >= chance) if plan.cancellations else planned
             if plan.skip_rain_above_mm is not None:
                 active &= precip[day] <= plan.skip_rain_above_mm
@@ -194,7 +217,7 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
     past = history.run_stops
     # If nothing was logged for a while, habit carries on from where it was left, rather
     # than fading through days we know nothing about.
-    before = Timeline.from_stops(history, past, location_ids)
+    before = Timeline.from_stops(history, past, params.location_ids)
     gap = plan.start.toordinal() - 1 - past[-1].date.toordinal() if past else 0
     if gap > 7:
         before = replace(before, day=before.day + gap)
@@ -207,7 +230,7 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
     events = []
     for day, slot, _ in rows:
         if slot.event_flag is None:
-            u = _rng(seed, 6, day.toordinal(), slot.location_id).random(D)
+            u = _rng(seed, 6, day.toordinal(), slot.draws_key or slot.location_id).random(D)
             events.append((u < event_rate[slot.location_id]).astype(float))
         else:
             events.append(np.full(D, 0.0 if slot.event_flag == NO_EVENT else 1.0))
@@ -216,7 +239,8 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
     drive = [history.locations[s.location_id].drive_minutes for _, s, _ in rows]
     line = Timeline(
         day=np.r_[before.day, np.array([d.toordinal() for d, _, _ in rows], dtype=int)],
-        location=np.r_[before.location, np.array([location_ids.index(s.location_id) for _, s, _ in rows], dtype=int)],
+        location=np.r_[before.location, np.array([params.location_ids.index(s.params_key or s.location_id)
+                                                  for _, s, _ in rows], dtype=int)],
         key=np.r_[before.key, np.array([SLOT_KEYS.index(slot_key(d, s.start_time)) for d, s, _ in rows], dtype=int)],
         event=np.concatenate([np.broadcast_to(before.event, (D, n_past)),
                               np.array(events).reshape(n_new, D).T], axis=1),
@@ -226,7 +250,7 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
                                np.array([a for *_, a in rows], dtype=bool).reshape(n_new, D).T], axis=1),
         drive=np.r_[before.drive, drive])
     price = np.r_[np.zeros(n_past), np.full(n_new, plan.price_change)]
-    probability = visit_probabilities(params, line, price)
+    probability = visit_probabilities(params, line, price, carried)
 
     W = weeks
     shape = (D, W)
@@ -244,7 +268,7 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
         loc = location_ids.index(slot.location_id)
         by_group = params.size * probability[:, :, n_past + j]
         mu = by_group.sum(axis=1)
-        noise = _rng(seed, 5, day.toordinal(), slot.group, slot.location_id)
+        noise = _rng(seed, 5, day.toordinal(), slot.group, slot.draws_key or slot.location_id)
         z_orders, z_value = noise.standard_normal(D), noise.standard_normal(D)
         scaled = mu * noise.gamma(phi, 1.0 / phi)
         demand = np.where(active, np.maximum(0.0, np.round(scaled + np.sqrt(scaled) * z_orders)), 0.0)

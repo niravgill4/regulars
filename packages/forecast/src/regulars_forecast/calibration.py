@@ -77,6 +77,12 @@ def _simple_averages(history: History) -> dict:
                             for l in history.location_ids}}
 
 
+def shortfall(history: History) -> dict:
+    """What Learning still needs before there is a forecast."""
+    weeks = len({s.date.isocalendar()[:2] for s in history.run_stops})
+    return {"weeks": max(0, MIN_WEEKS - weeks), "stops": max(0, MIN_STOPS - len(history.run_stops))}
+
+
 def candidate_segments(history: History) -> list[str]:
     """The groups that could exist given where and when the truck has served."""
     types = {history.locations[s.location_id].type for s in history.run_stops}
@@ -206,8 +212,7 @@ def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) ->
     result = Calibration(
         data_state="learning", stale=stale, as_of=as_of.isoformat(),
         last_stop_date=None if last is None else last.isoformat(), seed=seed, record=record,
-        missing={"weeks": max(0, MIN_WEEKS - weeks), "stops": max(0, MIN_STOPS - len(run))},
-        simple_averages=_simple_averages(history))
+        missing=shortfall(history), simple_averages=_simple_averages(history))
     if data_state(weeks, len(run), places, None) == "learning":
         return result
 
