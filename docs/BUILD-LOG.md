@@ -147,3 +147,12 @@ Backtest, seed 7, last 8 weeks held out:
 - Reviewed by a second Claude agent, which found four defects; they are fixed, each with a test.
 - The screens for these come in their own change.
 - Not checked: a download or a deletion on the hosted app, which is not deployed yet.
+
+## Phase 7 screens: export, delete and privacy, 2026-12-29
+| Part | Model |
+|---|---|
+| Settings screens and their tests | Claude Opus 5.6, medium effort |
+
+- Deleting lists what will go, with counts, and offers a copy first. The device is only cleared once the server has said yes.
+- Card visits moved from Data to Privacy.
+- Browser tests cover every state with a stand-in for the account endpoints, at 320, 375 and 1280 px with axe. One more downloads, switches and deletes through the real API.

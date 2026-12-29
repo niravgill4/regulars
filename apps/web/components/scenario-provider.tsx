@@ -37,6 +37,9 @@ const WATCHED = 'regulars-runs';
 const watched = (): string[] => { try { return JSON.parse(localStorage.getItem(WATCHED) ?? '[]') as string[]; } catch { return []; } };
 const setWatched = (ids: string[]) => { try { localStorage.setItem(WATCHED, JSON.stringify(ids)); } catch { /* Storage is off: only the message after a reload is lost. */ } };
 
+/** For when the account is gone, and its plans with it. */
+export const forgetRuns = () => setWatched([]);
+
 /** Scenarios live on the server, unlike stops: they can only run there. This keeps the last answer and follows runs. */
 export function ScenarioProvider({ children }: { children: React.ReactNode }) {
   const { meta, changes } = useRegulars();

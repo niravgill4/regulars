@@ -74,12 +74,12 @@ export function Segments<T extends string>({ label, options, value, onChange, sm
   );
 }
 
-export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex min-h-11 items-center justify-between gap-4 font-bold">
       {label}
       <span className="relative inline-flex h-6.5 w-11 shrink-0 items-center rounded-pill bg-ink-3 has-checked:bg-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
-        <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none" />
+        <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none" />
         <span aria-hidden className="pointer-events-none ml-0.75 size-5 rounded-pill bg-paper transition-transform duration-150 peer-checked:translate-x-4.5" />
       </span>
     </label>

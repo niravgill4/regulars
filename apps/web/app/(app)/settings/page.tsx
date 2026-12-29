@@ -3,6 +3,7 @@ import { FileUp, Pencil, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { stroke } from '@regulars/design';
+import { DeleteEverything, ExportData, PrivacySwitches, useAccountData } from '@/components/account-data';
 import { CardVisits } from '@/components/card-visits';
 import { Page } from '@/components/page';
 import { useSheets } from '@/components/sheets';
@@ -22,6 +23,7 @@ export default function Settings() {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
+  const account = useAccountData();
   const loaded = useLoaded();
   if (loaded === 'none') return <Page title="Settings" />;
   if (loaded !== 'ready' || !vendor) return <div role="status" aria-label="Loading settings" className="px-4 pt-4 md:px-7"><h1 className="text-title leading-tight">Settings</h1><Skeleton className="mt-8 h-6 w-48" /><Skeleton className="mt-4 h-18 w-full" /></div>;
@@ -64,14 +66,21 @@ export default function Settings() {
       <Group id="data" title="Data">
         <p className="mt-2 text-ink-2">Add past stops from a sales export or your own log. You see what’s in the file before anything is added.</p>
         <Button kind="quiet" className="mt-3" onClick={() => router.push('/import?from=settings')}><FileUp aria-hidden size={20} strokeWidth={stroke} />Import sales</Button>
+        <ExportData account={account} />
+      </Group>
+      <Group id="privacy" title="Privacy">
+        <PrivacySwitches />
         <CardVisits vendor={vendor} />
+        <p className="mt-8 max-w-2xl text-small text-ink-3">Regulars doesn’t sell your data. The map’s server sees which area you look at, and finding an address sends what you typed to OpenStreetMap.</p>
       </Group>
       <Group id="account" title="Account">
+        {typeof account.data !== 'string' && <p className="mb-3 wrap-anywhere">Signed in as <b>{account.data.email}</b></p>}
         {asking ? (
           <div className="mt-3"><Notice title={`${plural(changes.length, 'change')} on this device ${changes.length === 1 ? 'hasn’t' : 'haven’t'} been sent.`}
             actions={<><Button kind="quiet" onClick={() => setAsking(false)}>Stay signed in</Button><Button kind="text" onClick={() => void signOut(true)}>Sign out and lose {changes.length === 1 ? 'it' : 'them'}</Button></>}>Signing out clears this device.</Notice></div>
         ) : <Button kind="quiet" className="mt-3" onClick={() => void signOut()}>Sign out</Button>}
       </Group>
+      <Group id="delete" title="Delete everything"><DeleteEverything account={account} /></Group>
       </div>
       <p className="mt-8 text-small text-ink-3">Weather data by Open-Meteo.com. Map by OpenFreeMap and OpenMapTiles, from OpenStreetMap data. Address search by OpenStreetMap contributors.</p>
       {editing && <TruckSheet vendor={vendor} trucks={trucks} onClose={() => setEditing(false)} />}
