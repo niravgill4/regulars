@@ -119,6 +119,27 @@ describe('importing the owner’s own log', () => {
     expect(out.body.problems[0]).toMatchObject({ row: 3, reason: 'The same stop is in the file twice.' });
   });
 
+  test('two trucks with the same rows each get their stops', async () => {
+    const t = await world();
+    const second = randomUUID();
+    await t.call('POST', `${t.base}/trucks`, { id: second, name: 'Truck 2' });
+    const content = csv('date,location,gross_sales,cancelled,cancel_reason', '2026-12-01,Library lot,,yes,weather');
+    expect((await t.commit({ content, truck_id: t.truck.id })).body.created).toBe(1);
+    expect((await t.commit({ content, truck_id: second })).body.created).toBe(1);
+    expect((await t.commit({ content, truck_id: second })).body.created).toBe(0);
+  });
+
+  test('suggests the usual place for the weekday', async () => {
+    const t = await world();
+    const brewery = randomUUID();
+    await t.call('POST', `${t.base}/locations`, { id: brewery, name: 'Brewery', type: 'brewery' });
+    // 2026-11-05 and 11-12 are Thursdays.
+    await t.call('POST', `${t.base}/stops`, t.stop({ date: '2026-11-05', location_id: brewery }));
+    await t.call('POST', `${t.base}/stops`, t.stop({ date: '2026-11-12', location_id: brewery }));
+    const out = await t.preview({ content: csv('Date,Amount', '2026-12-03,5', '2026-12-04,5') });
+    expect(out.body.days.map((d: any) => d.suggested_location_id)).toEqual([brewery, null]);
+  });
+
   test.each(FIXTURES)('the %s fixture imports twice with no duplicates', async (slug) => {
     const api = setup();
     const { vendor, trucks, locations } = readFixture(slug);

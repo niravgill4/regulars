@@ -118,7 +118,8 @@ export function importRoutes(deps: AppDeps) {
       const refuse = (reason: string) => problems.push({ row: group.row, kind: 'bad', reason });
       if (group.date > today) { refuse('The date is in the future.'); continue; }
       const { start_time, end_time } = hours(group, where.get(group.location_id)!);
-      const id = idFrom(vendor.id, group.fingerprint);
+      // Two trucks can have identical rows in their own logs. Sales rows carry their own ids.
+      const id = idFrom(vendor.id, reading.kind === 'stops' ? truckId : '', group.fingerprint);
       const slot = `${group.location_id} ${group.date}`;
       const exact = `${slot} ${start_time}`;
       const show = (status: Status) => items.push({
@@ -173,6 +174,7 @@ export function importRoutes(deps: AppDeps) {
       entry.count++;
       counts.set(`${kind} ${reason}`, entry);
     }
+    const suggest = suggester(planned.vendor.id, places);
     const tally = (status: Status) => items.filter((i) => i.status === status).length;
     const dates = items.map((i) => i.date).sort();
     const { format, kind, headers, columns, missing, date_order, date_order_ambiguous, sample, total } = reading;
@@ -182,7 +184,7 @@ export function importRoutes(deps: AppDeps) {
       problems: problems.slice(0, SHOWN_PROBLEMS),
       problem_counts: [...counts.values()].sort((a, b) => b.count - a.count),
       places: grouped.places,
-      days: grouped.days.map((day) => ({ ...day, suggested_location_id: suggest(planned.vendor.id, places, day.date) })),
+      days: grouped.days.map((day) => ({ ...day, suggested_location_id: suggest(day.date) })),
       stops: {
         new: tally('new'), already_logged: tally('already_logged'), different: tally('different'),
         needs_location: grouped.needs_location, left_out: grouped.left_out,
@@ -197,25 +199,20 @@ export function importRoutes(deps: AppDeps) {
     };
   }
 
-  const usual = new Map<string, Map<number, string>>();
   /** The only location, or the one the truck is most often at on that weekday. A guess for the owner to confirm. */
-  function suggest(vendorId: string, places: Location[], date: string): string | null {
+  function suggester(vendorId: string, places: Location[]): (date: string) => string | null {
     const open = places.filter((l) => l.active);
-    if (open.length === 1) return open[0]!.id;
-    const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
-    let byDay = usual.get(vendorId);
-    if (!byDay) {
-      const tally = new Map<string, number>();
-      for (const s of db.select({ date: stops.date, location_id: stops.location_id }).from(stops).where(eq(stops.vendor_id, vendorId)).all()) {
-        if (!open.some((l) => l.id === s.location_id)) continue;
-        const key = `${weekday(s.date)} ${s.location_id}`;
-        tally.set(key, (tally.get(key) ?? 0) + 1);
-      }
-      byDay = new Map();
-      for (const [key] of [...tally].sort((a, b) => a[1] - b[1])) byDay.set(Number(key[0]), key.slice(2));
-      usual.set(vendorId, byDay);
+    if (open.length === 1) return () => open[0]!.id;
+    const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+    const tally = new Map<string, number>();
+    for (const s of db.select({ date: stops.date, location_id: stops.location_id }).from(stops).where(eq(stops.vendor_id, vendorId)).all()) {
+      if (!open.some((l) => l.id === s.location_id)) continue;
+      const key = `${weekday(s.date)} ${s.location_id}`;
+      tally.set(key, (tally.get(key) ?? 0) + 1);
     }
-    return byDay.get(weekday(date)) ?? null;
+    // Least frequent first, so the most frequent one for a weekday is written last.
+    const usual = new Map([...tally].sort((a, b) => a[1] - b[1]).map(([key]) => [Number(key[0]), key.slice(2)]));
+    return (date) => usual.get(weekday(date)) ?? null;
   }
 
   /** Runs after the answer is sent: a year of stops would keep the owner waiting. A stop that fails stays blank. */
@@ -236,12 +233,8 @@ export function importRoutes(deps: AppDeps) {
   }
 
   return new Hono()
-    .post('/preview', async (c) => {
-      usual.clear();
-      return c.json(preview(await plan(c)));
-    })
+    .post('/preview', async (c) => c.json(preview(await plan(c))))
     .post('/commit', async (c) => {
-      usual.clear();
       const planned = await plan(c);
       const { vendor, reading, fresh, newVisits, save_cards } = planned;
       if (reading.missing.length) {
