@@ -128,7 +128,7 @@ export function LogSheet({ stopId, date: firstDate, onClose, onOpenStop }: { sto
             </div>
           )}
           <Chips legend="Where" options={locationOptions} value={locationId} onChange={edit(setLocationId)} error={errors.location}
-            extra={<button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-12 items-center gap-1 rounded-pill px-3 font-bold hover:bg-wash"><Plus aria-hidden size={20} strokeWidth={stroke} />Add</button>} />
+            extra={<button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 rounded-input px-3 md:min-h-10 font-bold hover:bg-wash"><Plus aria-hidden size={20} strokeWidth={stroke} />Add</button>} />
           {activeTrucks.length > 1 && <Chips legend="Truck" options={activeTrucks.map((t) => ({ value: t.id, label: t.name }))} value={truckId} onChange={edit(setTruckId)} />}
 
           {!cancelled && (

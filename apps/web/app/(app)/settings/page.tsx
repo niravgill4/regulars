@@ -60,7 +60,7 @@ export default function Settings() {
       </Group>
       <Group id="data" title="Data">
         <p className="mt-2 text-ink-2">Add past stops from a sales export or your own log. You see what’s in the file before anything is added.</p>
-        <Button kind="quiet" className="mt-3" onClick={() => router.push('/import')}><FileUp aria-hidden size={20} strokeWidth={stroke} />Import sales</Button>
+        <Button kind="quiet" className="mt-3" onClick={() => router.push('/import?from=settings')}><FileUp aria-hidden size={20} strokeWidth={stroke} />Import sales</Button>
         <CardVisits vendor={vendor} />
       </Group>
       <Group id="account" title="Account">

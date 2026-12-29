@@ -68,7 +68,7 @@ function StopCard({ card: c, plan, edit, openStop, error }: { card: Card; plan: 
       </div>
       {change && <p className="text-small font-medium text-accent-ink">{change}</p>}
       {!c.off && <p className="text-small text-ink-3">{here.length ? `${money(average!)} a stop, ${plural(here.length, `${c.weekday} stop`)}` : `Never tried on a ${WEEKDAY_NAMES[c.weekday]}`}</p>}
-      {asNow && (turns ? <p className="truncate text-small text-ink-3" title={others}>Some weeks {others}</p> : oftenText(main!.share) && <p className="text-small text-ink-3">{oftenText(main!.share)!.replace('about', 'About')}</p>)}
+      {asNow && (turns ? <p className="text-small text-pretty md:truncate text-ink-3" title={others}>Some weeks {others}</p> : oftenText(main!.share) && <p className="text-small text-ink-3">{oftenText(main!.share)!.replace('about', 'About')}</p>)}
       {error && <FieldError>{error}</FieldError>}
     </div>
   );

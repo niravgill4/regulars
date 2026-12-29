@@ -29,6 +29,9 @@ export function Weekly({ weeks, stops, label, of, format, model, open }: {
   const band = (rows: { i: number; r: Range }[]) => `M${rows.map(({ i, r }) => `${x(i)} ${y(r.p90)}`).join('L')}L${[...rows].reverse().map(({ i, r }) => `${x(i)} ${y(r.p10)}`).join('L')}Z`;
   const tested = weeks.flatMap((w, i) => { const r = past.get(w); return r ? [{ i, r }] : []; }), ahead = next.map((r, i) => ({ i: weeks.length + i, r }));
   const points = values.flatMap((v, i) => (v === null ? [] : [{ i, v }]));
+  // The model was tested on runs of seven days that need not start on a Monday, so its own actual figure goes beside its range.
+  const tried = (r: Range & { actual_cents: number }) => `Model test: expected ${rangeText(r, format)}, got ${format(r.actual_cents)}`;
+  const shifted = tested.some(({ i, r }) => values[i] !== null && format(values[i]!) !== format(r.actual_cents));
   const every = Math.ceil(64 / Math.max(1, slot)), split = LEFT + weeks.length * slot, end = next.at(-1);
   return (
     <figure>
@@ -51,7 +54,7 @@ export function Weekly({ weeks, stops, label, of, format, model, open }: {
             {[...weeks, ...next.map((n) => n.week)].map((w, i) => i % every === 0 && <text key={w} x={x(i)} y={H - 4} textAnchor="middle">{short(w)}</text>)}
             {weeks.map((w, i) => {
               const v = values[i]!, r = past.get(w);
-              return <rect key={w} x={x(i) - slot / 2} width={slot} height={BASE} fill="transparent" {...tip([`Week of ${short(w)}: ${v === null ? 'no stops' : format(v)}${open && i === weeks.length - 1 && v !== null ? ' so far' : ''}`, r && `The model expected ${rangeText(r, format)}`].filter(Boolean).join('\n'))} />;
+              return <rect key={w} x={x(i) - slot / 2} width={slot} height={BASE} fill="transparent" {...tip([`Week of ${short(w)}: ${v === null ? 'no stops' : format(v)}${open && i === weeks.length - 1 && v !== null ? ' so far' : ''}`, r && tried(r)].filter(Boolean).join('\n'))} />;
             })}
             {ahead.map(({ i, r }, n) => <rect key={i} x={x(i) - slot / 2} width={slot} height={BASE} fill="transparent" {...tip(`Week of ${short(next[n]!.week)}\n${rangeText(r, format)}, most likely ${format(r.p50)}`)} />)}
           </svg>
@@ -61,14 +64,15 @@ export function Weekly({ weeks, stops, label, of, format, model, open }: {
         <Key className="h-0.75 bg-ink">{label} each week</Key>
         {tested.length > 1 && <Key className="h-3 bg-range">What the model expected</Key>}
         {ahead.length > 1 && <Key className="h-3 bg-accent/20">Forecast range, if nothing changes</Key>}
+        {shifted && <span>The model’s test weeks don’t start on a Monday, so they can differ a little from yours.</span>}
         {values.includes(null) && <span>Dashed gray lines skip weeks without a stop.</span>}
       </figcaption>
       <details className="mt-1">
         <summary className="flex min-h-11 w-fit items-center text-small font-bold hover:underline md:min-h-8">See the figures</summary>
         <div className="max-h-80 max-w-xl overflow-y-auto" tabIndex={0} role="region" aria-label={`${label} by week`}>
-          <table className="w-full text-left"><thead className="text-small text-ink-3"><tr className="border-b border-line-2"><th scope="col" className="py-1.5 font-normal">Week of</th><th scope="col" className="text-right font-normal">{label}</th>{model && <th scope="col" className="pl-3 text-right font-normal">Model’s range</th>}</tr></thead>
+          <table className="w-full text-left"><thead className="text-small text-ink-3"><tr className="border-b border-line-2"><th scope="col" className="py-1.5 font-normal">Week of</th><th scope="col" className="text-right font-normal">{label}</th>{model && <th scope="col" className="pl-3 text-right font-normal">Model’s test</th>}</tr></thead>
             <tbody>{[...next].reverse().map((r) => <tr key={r.week} className="border-b border-line"><th scope="row" className="py-1.5 font-normal">{short(r.week)}</th><td className="text-right text-ink-3">Ahead</td><td className="num pl-3 text-right">{rangeText(r, format)}</td></tr>)}
-              {weeks.map((w, i) => { const r = past.get(w), v = values[i]!; return <tr key={w} className="border-b border-line"><th scope="row" className="py-1.5 font-normal">{short(w)}</th><td className="num text-right">{v === null ? 'No stops' : format(v)}</td>{model && <td className="num pl-3 text-right">{r ? rangeText(r, format) : ''}</td>}</tr>; }).reverse()}</tbody></table>
+              {weeks.map((w, i) => { const r = past.get(w), v = values[i]!; return <tr key={w} className="border-b border-line"><th scope="row" className="py-1.5 font-normal">{short(w)}</th><td className="num text-right">{v === null ? 'No stops' : format(v)}</td>{model && <td className="num pl-3 text-right">{r ? `${rangeText(r, format)}, got ${format(r.actual_cents)}` : ''}</td>}</tr>; }).reverse()}</tbody></table>
         </div>
       </details>
     </figure>

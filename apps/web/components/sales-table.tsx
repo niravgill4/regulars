@@ -39,7 +39,7 @@ export function SalesTable({ weeks }: { weeks: Week[] }) {
                 <td className="space-x-1.5 px-3">
                   {s.cancelled && <Tag>Cancelled{s.cancel_reason && `, ${CANCEL_REASONS[s.cancel_reason].toLowerCase()}`}</Tag>}
                   {s.sold_out_at && <Tag strong>Sold out {formatTime(s.sold_out_at)}</Tag>}
-                  {s.sync === 'waiting' && <span className="inline-flex items-center gap-1 text-small text-ink-2"><Clock aria-hidden size={15} strokeWidth={stroke} />Waiting to send</span>}
+                  {s.sync === 'waiting' && <span className="inline-flex items-center gap-1 text-small text-ink-2"><Clock aria-hidden size={15} strokeWidth={stroke} />Waiting to sync</span>}
                   {s.sync === 'problem' && <span className="inline-flex items-center gap-1 text-small font-bold"><CircleAlert aria-hidden size={15} strokeWidth={stroke} />Couldn’t send. Open to fix</span>}
                 </td>
                 <td className={right}>{s.transactions_count === null ? '' : formatCount(s.transactions_count)}</td>

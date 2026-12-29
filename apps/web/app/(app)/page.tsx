@@ -67,7 +67,7 @@ function Home() {
   useEffect(() => { if (!selected && back.current) { document.querySelector<HTMLElement>(`[data-spot="${back.current}"]`)?.focus(); back.current = null; } }, [selected]);
 
   const spot = active.find((l) => l.id === selected);
-  const padding = useMemo(() => (wide ? { top: 56, right: spot ? 368 : 70, bottom: 170, left: 380 } : NARROW), [wide, spot !== undefined]);
+  const padding = useMemo(() => (wide ? { top: 56, right: spot ? 368 : 70, bottom: 190, left: 380 } : NARROW), [wide, spot !== undefined]);
   const tool = 'grid h-11 w-11 place-items-center font-bold hover:bg-wash md:h-10';
   const latest = ran.at(-1)?.location_id ?? null;
 
@@ -88,7 +88,7 @@ function Home() {
       {ran.length > 0 && (
         <div className={`z-2 flex flex-wrap items-center gap-1 border-b border-line p-2 md:absolute md:top-4 md:left-[380px] md:max-w-[calc(100%-396px)] md:flex-nowrap md:rounded-[11px] md:border-0 md:bg-paper md:p-1 md:shadow-float ${spot ? 'xl:max-w-[calc(100%-748px)] md:max-xl:hidden' : ''}`}>
           <Segments label="Day" value={day} onChange={(d) => { playback.stop(); setDay(d); }} options={[{ value: 'all', label: 'All days' }, ...days.map((d) => ({ value: d as string, label: d as string }))]} />
-          <select aria-label="Show on the map" className="quiet-select h-11 min-w-0 flex-1 rounded-[7px] border-line bg-paper pl-3 font-medium md:h-9 md:rounded-none md:border-l" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
+          <select aria-label="Show on the map" className="quiet-select h-11 min-w-0 flex-1 rounded-[7px] border-line bg-paper pl-3 max-md:basis-full font-medium md:h-9 md:rounded-none md:border-l" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
             {Object.entries(METRICS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div>

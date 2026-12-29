@@ -68,7 +68,7 @@ export function CityMap({ ref, places, columns, selected = null, onPick, route =
       const size = metresPerPixel(p.lat, zoom), h = now.heights[p.id] ?? 0;
       const strong = now.columns[p.id]?.strong || p.id === now.selected;
       const quiet = !strong && (now.selected !== null || Object.values(now.columns).some((c) => c.strong));
-      return column(p.id, p, (now.flat ? 7 + 15 * Math.sqrt(h) : COLUMN.radius) * size, Math.max(1.5, h * COLUMN.height) * size, quiet ? mapColors.columnSoft : mapColors.column);
+      return column(p.id, p, (now.flat ? 7 + 15 * Math.sqrt(h) : COLUMN.radius) * size, Math.max(1.5, now.flat ? 0 : h * COLUMN.height) * size, quiet ? mapColors.columnSoft : mapColors.column);
     });
     if (now.truck) shapes.push(...truck(now.truck.at, TRUCK * metresPerPixel(now.truck.at.lat, zoom), now.truck.heading, { body: mapColors.truck, accent: mapColors.column, glass: mapColors.truckGlass }));
     source.setData(collection(shapes));
@@ -166,10 +166,10 @@ export function CityMap({ ref, places, columns, selected = null, onPick, route =
     return () => { map.current?.off('moveend', again); };
   }, [state, places, truckAt]);
 
-  const look = (id: string | null) => {
+  const look = (id: string | null, jump = false) => {
     const m = map.current, at = place(id), now = live.current;
     if (!m || !now.places.length) return;
-    const angle = { pitch: now.flat ? 0 : TILT, bearing: now.flat ? 0 : TURN }, duration = calm() ? 0 : 900;
+    const angle = { pitch: now.flat ? 0 : TILT, bearing: now.flat ? 0 : TURN }, duration = jump || calm() ? 0 : 900;
     const room = { width: m.getContainer().clientWidth, height: m.getContainer().clientHeight };
     // Panels can leave too little room to aim into on a small window.
     const pad = now.padding.left + now.padding.right > room.width - 160 || now.padding.top + now.padding.bottom > room.height - 120 ? { top: 60, right: 40, bottom: 30, left: 40 } : now.padding;
@@ -181,8 +181,9 @@ export function CityMap({ ref, places, columns, selected = null, onPick, route =
   const pads = Object.values(padding).join();
   useEffect(() => {
     if (state !== 'ready') return;
-    look(selected);
-    if (first.current && places.length) { first.current = false; map.current!.stop(); }
+    // The map opens where it belongs. It only travels when something changes.
+    look(selected, first.current);
+    if (places.length) first.current = false;
   }, [state, where, selected, flat, pads]);
 
   useImperativeHandle(ref, () => ({

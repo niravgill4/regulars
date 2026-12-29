@@ -59,7 +59,7 @@ export function Timeline({ weeks, stops, count, span, onSpan, playback, narrow }
           : `${money(salesOf(count))}, ${plural(count.length, 'stop')}`}</span>
         <div className="ml-auto"><Segments small label="Period" options={spans} value={recent ? String(recent) : null} onChange={(n) => set(last - Number(n) + 1, last)} /></div>
       </header>
-      <div ref={box} className="relative h-20 cursor-crosshair touch-none select-none md:h-auto" onPointerDown={down} onPointerMove={moved} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+      <div ref={box} className="relative h-20 cursor-crosshair touch-pan-y select-none md:h-auto" onPointerDown={down} onPointerMove={moved} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         <div aria-hidden className="absolute inset-x-0 top-0 bottom-4.5 flex items-end">
           {weeks.map((w, i) => {
             const on = now === null ? i >= from && i <= to : i <= now;

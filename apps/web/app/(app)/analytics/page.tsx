@@ -54,7 +54,7 @@ function Charts() {
 
   return (
     <Page title="Analytics" controls={used.length > 1 && <PlaceFilter all="Whole truck" locations={used} value={place} onChange={setPlace} />}>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-3 md:gap-x-10">
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 md:flex md:flex-wrap md:gap-x-10">
         {(Object.entries(FIGURES) as [Figure, (typeof FIGURES)[Figure]][]).map(([key, f]) => {
           const value = recent.length ? f.of(recent) : null, change = percentChange(value, before.length ? f.of(before) : null);
           return (

@@ -97,7 +97,7 @@ export default function Import() {
   }
 
   const startOver = () => { latest.current++; keepImport(null); setFile(null); setPreview(null); setResult(null); setFailure(null); setFileError(''); setBusy(null); };
-  const leave = () => router.push(new URLSearchParams(window.location.search).get('from') === 'setup' ? '/setup' : '/sales');
+  const leave = () => { const from = new URLSearchParams(window.location.search).get('from'); router.push(from === 'setup' || from === 'settings' ? `/${from}` : '/sales'); };
   const frame = (title: string, children: React.ReactNode) => (
     <Task onClose={leave}>
       <h1 ref={heading} tabIndex={-1} className="text-title leading-tight outline-none">{title}</h1>
