@@ -38,6 +38,9 @@ An owner sees only their own vendors and what is under them. Another owner's ven
 | GET, PATCH, DELETE `…/trucks/:id`, `…/locations/:id`, `…/stops/:id` | One record |
 | GET `/health` | Is it up (no session needed) |
 
+A location with `area_only` true keeps no `address`, and `lat` and `lng` are rounded to 0.01 degrees, on create and on
+change. The reply shows what was kept.
+
 Deleting a vendor that is not yours answers 204 and deletes nothing.
 
 Stop list filters: `location_id`, `truck_id`, `from`, `to`, `limit` (default 200), `offset`. Newest first.

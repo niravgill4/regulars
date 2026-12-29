@@ -1,8 +1,43 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { migrationsFolder } from '../src/db/local.ts';
 import { seedVendor, setup } from './helpers.ts';
 
 describe('vendors, trucks and locations', () => {
+  it('keeps no address and only a rough point for a general area, whatever is sent', async () => {
+    const { call, query } = await setup();
+    const spot = { address: '12 Oak Street', lat: 41.892371, lng: -87.645182 };
+    const { base, location } = await seedVendor(call, { ...spot, area_only: true });
+    const saved = async () => (await query(`select address, area_only, lat, lng from locations where id = '${location.id}'`))[0];
+    const rough = { address: null, area_only: true, lat: 41.89, lng: -87.65 };
+    expect(await saved()).toEqual(rough);
+
+    // An address or an exact point sent later is dropped too.
+    const changed = await call('PATCH', `${base}/locations/${location.id}`, spot);
+    expect(changed.body).toMatchObject(rough);
+    expect(await saved()).toEqual(rough);
+
+    // An exact location that becomes a general area loses what it had.
+    await call('PATCH', `${base}/locations/${location.id}`, { ...spot, area_only: false });
+    expect(await saved()).toEqual({ ...spot, area_only: false });
+    await call('PATCH', `${base}/locations/${location.id}`, { area_only: true });
+    expect(await saved()).toEqual(rough);
+  });
+
+  it('cleans general areas that were saved with an address', async () => {
+    const { call, query } = await setup();
+    const spot = { address: '12 Oak Street', lat: 41.892371, lng: -87.645182 };
+    const a = await seedVendor(call, spot);
+    const b = await seedVendor(call, spot);
+    await query(`update locations set area_only = true where id = '${a.location.id}'`);
+    await query(readFileSync(join(migrationsFolder, '0003_general_area.sql'), 'utf8'));
+    const rows = await query('select id, address, lat, lng from locations');
+    expect(rows.find((r) => r.id === a.location.id)).toMatchObject({ address: null, lat: 41.89, lng: -87.65 });
+    expect(rows.find((r) => r.id === b.location.id)).toMatchObject(spot);
+  });
+
   it('creates, reads, updates and lists a vendor', async () => {
     const { call } = await setup();
     const vendor = { id: randomUUID(), name: 'Test Tacos', timezone: 'America/Chicago', currency: 'USD' };
