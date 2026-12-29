@@ -2,8 +2,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { Stop } from '@regulars/contracts';
-import { createApp } from '../../api/src/app.ts';
-import { openDatabase } from '../../api/src/db/client.ts';
+import { setup } from '../../api/test/helpers.ts';
 import type { Reply } from '../lib/api.ts';
 import type { AuthClient } from '../lib/auth.ts';
 import { Local } from '../lib/db.ts';
@@ -12,32 +11,28 @@ import { Store } from '../lib/store.ts';
 const VENDOR = '11111111-1111-4111-8111-111111111111';
 const TRUCK = '22222222-2222-4222-8222-222222222222';
 let net: { mode: 'up' | 'down' | 'lose-reply' | 'signed-out' };
-let app: ReturnType<typeof createApp>;
+let api: ReturnType<typeof setup>;
 let store: Store;
 let local: Local;
 let n = 0;
-let owner: string | null;
-const session: AuthClient['session'] = async () => {
-  if (net.mode === 'down') return { state: 'unreachable' };
-  if (net.mode === 'signed-out') return { state: 'signed-out' };
-  return owner ? { state: 'signed-in', owner: { id: owner, email: `${owner}@example.com` } } : { state: 'not-connected' };
-};
+let ana: string;
+let ben: string;
+/** Whoever is signed in on this phone. */
+let cookie: string;
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<Reply<T>> {
   if (net.mode === 'down') return { ok: false, kind: 'unreachable' };
-  if (net.mode === 'signed-out') return { ok: false, kind: 'signed-out' };
-  const res = await app.request(`http://localhost/api${path}`, {
-    method, headers: { host: 'localhost', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = await api.send(method, `/api${path}`, body, net.mode === 'signed-out' ? {} : { cookie });
   if (net.mode === 'lose-reply') return { ok: false, kind: 'unreachable' };
-  if (res.status === 204) return { ok: true, data: undefined as T };
-  const json = (await res.json()) as never as { error: { code: string; message: string; existing_id?: string } };
-  return res.ok ? { ok: true, data: json as T } : { ok: false, kind: 'refused', ...json.error, existingId: json.error.existing_id };
+  if (res.status === 401) return { ok: false, kind: 'signed-out' };
+  return res.status < 300 ? { ok: true, data: res.body } : { ok: false, kind: 'refused', ...res.body.error, existingId: res.body.error.existing_id };
 }
-const onServer = async () => {
-  const res = await app.request(`http://localhost/api/vendors/${VENDOR}/stops`, { headers: { host: 'localhost' } });
-  return res.status === 404 ? [] : ((await res.json()) as { items: Stop[] }).items;
+const session: AuthClient['session'] = async () => {
+  if (net.mode === 'down') return { state: 'unreachable' };
+  const reply = await api.send('GET', '/api/auth/session', undefined, net.mode === 'signed-out' ? {} : { cookie });
+  return reply.status === 401 ? { state: 'signed-out' } : { state: 'signed-in', owner: reply.body.owner };
 };
+const onServer = async (): Promise<Stop[]> => (await api.send('GET', `/api/vendors/${VENDOR}/stops`, undefined, { cookie: ana })).body.items ?? [];
 const setUp = async () => {
   await store.createVendor({ id: VENDOR, name: 'Taco Norte', timezone: 'America/Chicago', currency: 'USD' }, [{ id: TRUCK, name: 'Taco Norte' }]);
   return store.saveLocation(null, { name: 'Riverside', type: 'brewery', typical_start: '17:00', typical_end: '21:00' });
@@ -47,8 +42,9 @@ const log = (location_id: string, date: string, sales = 50000) =>
 
 beforeEach(async () => {
   net = { mode: 'up' };
-  owner = null;
-  app = createApp({ db: openDatabase(':memory:'), weather: null, now: () => new Date('2026-12-29T18:00Z') });
+  api = setup();
+  ana = cookie = await api.signIn('ana@example.com');
+  ben = await api.signIn('ben@example.com');
   local = new Local(`t${n++}`);
   store = new Store(local, send as never, session);
   await store.reload();
@@ -177,21 +173,20 @@ test('another phone\'s stops show up after a pull, under this phone\'s unsent on
 test('records removed on the server are reported as gone, not as a bad connection', async () => {
   await setUp();
   await store.sync();
-  await app.request(`http://localhost/api/vendors/${VENDOR}`, { method: 'DELETE', headers: { host: 'localhost' } });
+  await api.send('DELETE', `/api/vendors/${VENDOR}`, undefined, { cookie });
   await store.sync({ pull: true });
   expect(store.state.connection).toBe('gone');
 });
 
 test('nothing is sent while a different owner is signed in', async () => {
-  owner = 'ana';
   const place = await setUp();
   await store.sync();
-  owner = 'ben';
+  cookie = ben;
   await log(place, '2026-12-28');
   await store.sync();
   expect(store.state.connection).toBe('other-owner');
   expect(await onServer()).toHaveLength(0);
-  owner = 'ana';
+  cookie = ana;
   await store.sync();
   expect(await onServer()).toHaveLength(1);
 });

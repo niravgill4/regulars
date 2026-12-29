@@ -2,7 +2,7 @@
 // no accessibility violations, nothing wider than the screen, no small touch targets.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { fillStop, setUp } from './helpers';
+import { fillStop, newEmail, setUp, signIn } from './helpers';
 
 const SIZES = [{ width: 320, height: 640 }, { width: 375, height: 740 }, { width: 1280, height: 800 }];
 const shots = process.env.SHOTS;
@@ -38,10 +38,14 @@ test('welcome and setup', async ({ page }) => {
   await check(page, 'welcome');
   await page.getByRole('button', { name: 'Send me a link' }).click();
   await check(page, 'welcome-error');
+  await page.getByLabel('Email').fill(newEmail());
+  await page.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await check(page, 'welcome-sent');
   await page.goto('/sign-in/verify');
   await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
   await check(page, 'verify-expired');
-  await page.goto('/setup');
+  await signIn(page);
   await expect(page.getByLabel('Truck name')).toBeVisible();
   await check(page, 'setup-1');
   await page.getByRole('button', { name: 'Skip for now' }).click();
@@ -79,6 +83,8 @@ test('home, stops, sheets, scenarios and settings', async ({ page }) => {
   await page.getByRole('button', { name: /\$1,240/ }).click();
   await check(page, 'edit-stop');
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  // Closing a sheet steps back in history. Faster than any tap, goto() would race with that.
+  await expect.poll(() => page.evaluate(() => Boolean((window.history.state as { sheet?: boolean } | null)?.sheet))).toBe(false);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
   await check(page, 'home');

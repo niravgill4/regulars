@@ -25,21 +25,19 @@ export function useArrive() {
     if (!store) return;
     setArrival({ step: 'busy' });
     const session = await auth.session();
-    if (session.state === 'unreachable' || session.state === 'signed-out') return setArrival({ step: 'error' });
+    if (session.state !== 'signed-in') return setArrival({ step: 'error' });
     const { meta, changes } = store.state;
-    if (session.state === 'signed-in') {
-      if (meta.ownerId && meta.ownerId !== session.owner.id) {
-        if (changes.length && !dropUnsent) return setArrival({ step: 'other-owner', unsent: changes.length });
-        await store.clear();
-      }
-      await store.setMeta({ ownerId: session.owner.id });
+    if (meta.ownerId && meta.ownerId !== session.owner.id) {
+      if (changes.length && !dropUnsent) return setArrival({ step: 'other-owner', unsent: changes.length });
+      await store.clear();
     }
+    await store.setMeta({ ownerId: session.owner.id });
     if (store.state.meta.vendorId) return open(store.state.meta.vendorId);
     const reply = await call<{ items: Vendor[] }>('GET', '/vendors');
     if (!reply.ok) return setArrival({ step: 'error' });
     const vendors = reply.data.items;
     if (!vendors.length) return router.replace('/setup');
-    if (vendors.length === 1 && session.state === 'signed-in') return open(vendors[0]!.id);
+    if (vendors.length === 1) return open(vendors[0]!.id);
     setArrival({ step: 'choose', vendors });
   }
   return { arrival, arrive, open, setUpNew: () => router.replace('/setup') };

@@ -1,38 +1,60 @@
 import { expect, test } from '@playwright/test';
-import { addLocation, fillStop, isoDay, setUp, synced } from './helpers';
+import { addLocation, fillStop, isoDay, linkFor, setUp, signIn, synced } from './helpers';
 
-test('from the welcome screen into setup, without pretending an email was sent', async ({ page }) => {
+test('signing in: a bad address, a used link, and the token leaving the address bar', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/welcome/);
   await page.getByRole('button', { name: 'Send me a link' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Enter your email' })).toBeVisible();
-  await page.getByLabel('Email').fill('owner@example.com');
-  await page.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(page.getByText('no link was sent')).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: /Your truck|Which truck/ })).toBeVisible();
-});
-
-test('the three sign-in outcomes, against the agreed API', async ({ page }) => {
-  await page.route('**/api/auth/link', (r) => r.fulfill({ status: 202, body: '' }));
-  await page.goto('/welcome');
-  await page.getByLabel('Email').fill('owner@example.com');
-  await page.getByRole('button', { name: 'Send me a link' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-
-  await page.route('**/api/auth/verify', (r) => r.fulfill({ status: 400, json: { error: { code: 'invalid_link', message: 'x' } } }));
-  await page.goto('/sign-in/verify#token=abc');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
-
-  await page.route('**/api/auth/verify', (r) => r.fulfill({ json: { owner: { id: 'o', email: 'owner@example.com' } } }));
-  await page.route('**/api/auth/session', (r) => r.fulfill({ json: { owner: { id: 'o', email: 'owner@example.com' } } }));
-  await page.route('**/api/vendors', (r) => r.fulfill({ json: { items: [] } }));
-  await page.goto('/welcome');
-  await page.goto('/sign-in/verify#token=abc');
+  const email = await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Your truck' })).toBeVisible();
+  const link = linkFor(email);
+  await page.goto(link);
   await expect.poll(() => page.url()).not.toContain('token');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/setup/);
+  await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+});
+
+test('signed out: the log is kept, and sent after signing back in', async ({ page, context }) => {
+  await setUp(page);
+  const email = await page.evaluate(async () => ((await (await fetch('/api/auth/session')).json()) as { owner: { email: string } }).owner.email);
+  await synced(page);
+  await context.clearCookies();
+  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await fillStop(page, { sales: '640' });
+  await expect(page.getByText('You’re signed out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signIn(page, email);
+  await expect(page.getByRole('button', { name: /\$640/ })).toBeVisible();
+  await synced(page);
+  await expect(page.getByText('You’re signed out.')).toHaveCount(0);
+});
+
+test('a second owner on the same phone never gets the first one\'s stops', async ({ page, context }) => {
+  await setUp(page);
+  await synced(page);
+  await context.clearCookies();
+  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await fillStop(page, { sales: '640' });
+  await expect(page.getByText('You’re signed out.')).toBeVisible();
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'This phone has someone else’s stops' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete it and continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Your truck' })).toBeVisible();
+  expect(await page.evaluate(async () => (await (await fetch('/api/vendors')).json()) as unknown)).toEqual({ items: [] });
+});
+
+test('signing out clears the phone, and signing in brings everything back', async ({ page }) => {
+  await setUp(page);
+  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await fillStop(page, { sales: '640' });
+  await synced(page);
+  const email = await page.evaluate(async () => ((await (await fetch('/api/auth/session')).json()) as { owner: { email: string } }).owner.email);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/welcome/);
+  await signIn(page, email);
+  await expect(page.getByRole('button', { name: /\$640/ })).toBeVisible();
 });
 
 test('log today, see it on home, edit it, and it survives a reload', async ({ page }) => {
@@ -71,6 +93,7 @@ test('a week of stops logged offline is kept through a reload and sent later', a
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
   await page.getByRole('link', { name: 'Stops' }).click();
+  await expect(page.getByText('Waiting to sync')).toHaveCount(7);
 
   await context.setOffline(false);
   await synced(page);
@@ -80,10 +103,11 @@ test('a week of stops logged offline is kept through a reload and sent later', a
 });
 
 test('setup itself works offline once the app has been opened', async ({ page, context }) => {
-  await page.goto('/setup');
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Your truck' })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
-  await setUp(page);
+  await setUp(page, { signedIn: true });
   await page.getByRole('button', { name: 'Log today’s stop' }).click();
   await fillStop(page, { sales: '700' });
   await expect(page.getByText(/changes waiting/)).toBeVisible();
@@ -102,7 +126,7 @@ test('cancelled stops, a second visit the same day, and unsaved work', async ({ 
   await sheet.getByRole('button', { name: 'Save cancelled stop' }).click();
   await expect(page.getByRole('button', { name: /Cancelled/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Log another stop today' }).click();
+  await page.getByRole('button', { name: 'Log another stop' }).click();
   await expect(sheet.getByText('You already logged Riverside Brewery for today.')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Save stop' })).toBeDisabled();
   await sheet.getByLabel('Start').fill('11:00');

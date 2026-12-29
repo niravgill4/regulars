@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrivalSteps, useArrive } from '@/components/arrive';
 import { useRegulars } from '@/components/store-provider';
 import { Button, buttonClass, FieldError } from '@/components/ui';
@@ -12,7 +12,10 @@ export default function Verify() {
   const arrive = useArrive();
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<'ready' | 'busy' | 'refused' | 'unreachable'>('ready');
+  const read = useRef(false);
   useEffect(() => {
+    if (read.current) return;
+    read.current = true;
     const found = new URLSearchParams(window.location.hash.slice(1)).get('token');
     if (!found) return setState('refused');
     setToken(found);

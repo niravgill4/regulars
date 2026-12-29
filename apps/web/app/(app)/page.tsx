@@ -41,7 +41,7 @@ export default function Home() {
       <section>
         <h1 className="text-title leading-tight">{formatDate(today, { weekday: 'long' })}<span className="block font-normal text-ink-2">{formatDate(today, { month: 'long', day: 'numeric' })}</span></h1>
         {todays.length > 0 && <ul className="mt-5 divide-y divide-line border-y border-line">{todays.map((s) => <li key={s.id}><StopLine stop={s} today={today} onOpen={() => sheets.log({ stopId: s.id })} /></li>)}</ul>}
-        <Button wide className="mt-5 min-h-18 text-lead md:max-w-md" onClick={() => sheets.log()}><Plus aria-hidden strokeWidth={stroke} />{todays.length ? 'Log another stop today' : 'Log today’s stop'}</Button>
+        <Button wide className="mt-5 min-h-18 text-lead md:max-w-md" onClick={() => sheets.log()}><Plus aria-hidden strokeWidth={stroke} />{todays.length ? 'Log another stop' : 'Log today’s stop'}</Button>
       </section>
 
       {gap && gap !== addDays(today, -1) && (

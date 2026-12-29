@@ -7,16 +7,24 @@ import { Button, Field } from '@/components/ui';
 import { auth } from '@/lib/auth';
 
 export default function Welcome() {
-  const { ready, meta, connection } = useRegulars();
+  const { ready, meta } = useRegulars();
   const online = useOnline();
   const router = useRouter();
   const arrive = useArrive();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [step, setStep] = useState<'email' | 'sending' | 'sent' | 'not-connected'>('email');
+  const [step, setStep] = useState<'email' | 'sending' | 'sent'>('email');
 
-  const settled = ready === true && Boolean(meta.vendorId) && connection !== 'signed-out' && connection !== 'other-owner';
-  useEffect(() => { if (settled && arrive.arrival.step === 'idle') router.replace('/'); }, [settled, router, arrive.arrival.step]);
+  // Someone already signed in, or offline with a truck on this phone, goes straight to it.
+  const { vendorId, ownerId } = meta;
+  useEffect(() => {
+    if (ready !== true || !vendorId) return;
+    let here = true;
+    void auth.session().then((session) => {
+      if (here && (session.state === 'unreachable' || (session.state === 'signed-in' && (!ownerId || session.owner.id === ownerId)))) router.replace('/');
+    });
+    return () => { here = false; };
+  }, [ready, vendorId, ownerId, router]);
 
   async function send(event?: React.FormEvent) {
     event?.preventDefault();
@@ -25,7 +33,6 @@ export default function Welcome() {
     setStep('sending');
     const result = await auth.requestLink(email.trim());
     if (result.state === 'ok') return setStep('sent');
-    if (result.state === 'not-connected') return setStep('not-connected');
     setStep('email');
     setError(result.state === 'refused' ? result.message : online ? 'Couldn’t reach Regulars. Try again in a minute.' : 'You’re offline. Connect to get your link.');
   }
@@ -40,12 +47,6 @@ export default function Welcome() {
               <h1 className="text-title">Check your email</h1>
               <p className="mt-3">We sent a link to <b className="wrap-break-word">{email.trim()}</b>. Open it on this device to sign in.</p>
               <Button kind="text" className="mt-4" onClick={() => setStep('email')}>Use a different email</Button>
-            </div>
-          ) : step === 'not-connected' ? (
-            <div role="status">
-              <h1 className="text-title">No email needed yet</h1>
-              <p className="mt-3">Sign-in isn’t connected in this version, so no link was sent. Regulars only runs on this computer for now, and you can go straight in.</p>
-              <Button wide className="mt-6" disabled={arrive.arrival.step === 'busy'} onClick={() => void arrive.arrive()}>Continue</Button>
             </div>
           ) : (
             <>

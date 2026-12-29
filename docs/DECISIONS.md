@@ -15,6 +15,9 @@ Date: 2026-12-29. "Default" means the owner had not answered when it was applied
 - **Database:** SQLite for local use, with Drizzle and SQL migrations. The schema file is SQLite-specific, so moving to Postgres means a second schema and migration set. Do that before any hosting.
 - **API:** Hono on Node, in `apps/api`. Request and response shapes live in `packages/contracts`.
 - **Auth:** email magic link, one owner per account. Built in the API, with no auth library: hashed one-time tokens and hashed session tokens in the database. Cookie sessions, 90 days. Endpoints are in `API.md`. The vendor check is in `requireVendor`.
+- **Web app storage:** saves go to IndexedDB on the phone first, then to the API in order. What the owner sees is the last server copy with unsent changes on top (`apps/web/lib/records.ts`). A phone holds one account's data at a time, and nothing is sent while another account is signed in.
+- **Address search:** OpenStreetMap's Nominatim, called from the browser only when the owner presses "Find it". Its public server is for light use only (https://operations.osmfoundation.org/policies/nominatim/). Choose a provider before many people use it.
+- **Phones:** offline opening needs https or localhost, so a phone can't use the app fully until it is hosted.
 - **Email:** no provider chosen. `EmailSender` (`apps/api/src/email/sender.ts`) is the one thing to replace; the local one sends nothing and saves messages to a folder.
 - **Still local only:** the API listens on 127.0.0.1, refuses other host names and accepts only JSON writes.
 

@@ -1,8 +1,30 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
-/** Signed-out browser to an empty home screen, by way of all three setup steps. */
-export async function setUp(page: Page, { location = 'Riverside Brewery' as string | null } = {}) {
-  await page.goto('/setup');
+const OUTBOX = fileURLToPath(new URL('../../api/data/outbox/', import.meta.url));
+
+/** The link in the newest message saved for this address. Local builds save email instead of sending it. */
+export function linkFor(email: string): string {
+  const mail = readdirSync(OUTBOX).sort().reverse().map((f) => readFileSync(OUTBOX + f, 'utf8')).find((text) => text.startsWith(`To: ${email}\n`));
+  return mail!.match(/https?:\/\/\S+/)![0];
+}
+export const newEmail = () => `${crypto.randomUUID()}@example.com`;
+
+/** The whole way in: ask for a link, open it, sign in. Ends on the first setup step for a new owner. */
+export async function signIn(page: Page, email = newEmail()) {
+  await page.goto('/welcome');
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await page.goto(linkFor(email));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  return email;
+}
+
+/** A new owner, from the welcome screen to an empty home screen. */
+export async function setUp(page: Page, { location = 'Riverside Brewery' as string | null, signedIn = false } = {}) {
+  if (!signedIn) await signIn(page);
   await page.getByLabel('Truck name').fill('Taco Norte');
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('heading', { name: 'Your locations' })).toBeVisible();

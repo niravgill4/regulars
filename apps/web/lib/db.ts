@@ -4,7 +4,7 @@ import { EMPTY, type Change, type NewChange, type Snapshot } from './records.ts'
 
 export type Meta = {
   vendorId: string | null;
-  /** Account the stored data belongs to. Null while sign-in is not connected. */
+  /** Account the stored data belongs to. Null until the first sign-in. */
   ownerId: string | null;
   /** The "did you miss a day?" question: which gap it was asked about, and on what day. */
   askedGap: { after: string; on: string; done: boolean } | null;

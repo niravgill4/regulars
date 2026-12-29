@@ -170,12 +170,10 @@ export class Store {
 
     // Never send one owner's records while another is signed in.
     const session = await this.session();
-    if (session.state === 'unreachable' || session.state === 'signed-out') return this.#stop(session.state);
-    if (session.state === 'signed-in') {
-      const { ownerId } = this.state.meta;
-      if (ownerId && ownerId !== session.owner.id) return this.#stop('other-owner');
-      if (!ownerId) await this.setMeta({ ownerId: session.owner.id });
-    }
+    if (session.state !== 'signed-in') return this.#stop(session.state);
+    const { ownerId } = this.state.meta;
+    if (ownerId && ownerId !== session.owner.id) return this.#stop('other-owner');
+    if (!ownerId) await this.setMeta({ ownerId: session.owner.id });
 
     for (let change = nextToSend(this.state.changes); change; change = nextToSend(this.state.changes)) {
       const wait = (change.notBefore ?? 0) - Date.now();
