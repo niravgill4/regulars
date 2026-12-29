@@ -125,7 +125,8 @@ export function ScenarioProvider({ children }: { children: React.ReactNode }) {
           if (!reply.ok) { if (reply.kind === 'refused') unfollow(id); continue; }
           if (isGoing(reply.data)) continue;
           unfollow(id);
-          const here = window.location.pathname === '/planner' && new URLSearchParams(window.location.search).get('id') === id;
+          const at = new URLSearchParams(window.location.search);
+          const here = window.location.pathname === '/planner' ? at.get('id') === id : window.location.pathname === '/planner/compare' && Boolean(at.get('with')?.split(',').includes(id));
           if (!here && reply.data.status !== 'draft') {
             toast({ text: reply.data.status === 'done' ? `“${reply.data.name}” is ready.` : `“${reply.data.name}” couldn’t finish.`, action: { label: 'See it', run: () => router.push(`/planner?id=${id}`) } });
           }

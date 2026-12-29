@@ -1,5 +1,5 @@
 'use client';
-import { FileUp, Plus } from 'lucide-react';
+import { FileUp, Pencil, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { stroke } from '@regulars/design';
@@ -8,6 +8,7 @@ import { Page } from '@/components/page';
 import { useSheets } from '@/components/sheets';
 import { useLoaded, useRegulars, useStore } from '@/components/store-provider';
 import { useToast } from '@/components/toast';
+import { TruckSheet } from '@/components/truck-sheet';
 import { Button, Notice, Skeleton } from '@/components/ui';
 import { auth } from '@/lib/auth';
 import { formatTime } from '@/lib/dates';
@@ -20,6 +21,7 @@ export default function Settings() {
   const toast = useToast();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const loaded = useLoaded();
   if (loaded === 'none') return <Page title="Settings" />;
   if (loaded !== 'ready' || !vendor) return <div role="status" aria-label="Loading settings" className="px-4 pt-4 md:px-7"><h1 className="text-title leading-tight">Settings</h1><Skeleton className="mt-8 h-6 w-48" /><Skeleton className="mt-4 h-18 w-full" /></div>;
@@ -36,8 +38,9 @@ export default function Settings() {
     <Page title="Settings">
       <div className="mt-5 max-w-5xl divide-y divide-line border-t border-line md:mt-7">
       <Group id="truck" title="Your truck">
-        <ul className="mt-2">{trucks.map((t) => <li key={t.id}>{t.name}</li>)}</ul>
+        <ul className="mt-2">{trucks.map((t) => <li key={t.id} className="wrap-break-word"><b>{t.name}</b>{t.capacity_per_hour !== null && <span className="text-ink-2">, up to {plural(t.capacity_per_hour, 'order')} an hour</span>}</li>)}</ul>
         <p className="text-ink-2">{vendor.timezone.replaceAll('_', ' ')}, {vendor.currency}</p>
+        <Button kind="quiet" className="mt-4" onClick={() => setEditing(true)}><Pencil aria-hidden size={17} strokeWidth={stroke} />{trucks.length > 1 ? 'Edit trucks' : 'Edit truck'}</Button>
       </Group>
       <Group id="places" title="Locations">
         {locations.length === 0 ? <p className="mt-2 text-ink-2">None yet. Add the places you park.</p> : (
@@ -71,6 +74,7 @@ export default function Settings() {
       </Group>
       </div>
       <p className="mt-8 text-small text-ink-3">Weather data by Open-Meteo.com. Map by OpenFreeMap and OpenMapTiles, from OpenStreetMap data. Address search by OpenStreetMap contributors.</p>
+      {editing && <TruckSheet vendor={vendor} trucks={trucks} onClose={() => setEditing(false)} />}
     </Page>
   );
 }

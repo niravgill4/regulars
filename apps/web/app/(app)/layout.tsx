@@ -33,10 +33,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <nav aria-label="Main">
             <ul className="grid grid-cols-5 gap-1 p-1 md:grid-cols-1 md:px-1.5 md:py-0">
               {PAGES.map(({ href, label, icon: Icon }) => {
-                const here = path === href;
+                const here = path === href || (href !== '/' && path.startsWith(`${href}/`));
                 return (
                   <li key={href}>
-                    <Link href={href} aria-current={here ? 'page' : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-card text-[12px] leading-tight hover:text-white ${here ? 'bg-rail-on text-white' : ''}`}>
+                    <Link href={href} aria-current={path === href ? 'page' : here ? true : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-card text-[12px] leading-tight hover:text-white ${here ? 'bg-rail-on text-white' : ''}`}>
                       <Icon aria-hidden size={20} strokeWidth={stroke} />{label}
                     </Link>
                   </li>

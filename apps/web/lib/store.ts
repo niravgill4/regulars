@@ -1,5 +1,5 @@
 // Local-first store. Every save lands on this phone first; sync() sends it when it can.
-import type { Location, LocationCreate, Stop, StopCreate, Truck, TruckCreate, Vendor, VendorCreate } from '@regulars/contracts';
+import type { Location, LocationCreate, Stop, StopCreate, Truck, TruckCreate, Vendor, VendorCreate, VendorPatch } from '@regulars/contracts';
 import { call, type Reply } from './api.ts';
 import { auth, type AuthClient } from './auth.ts';
 import { Local, NO_META, type Meta } from './db.ts';
@@ -85,6 +85,11 @@ export class Store {
     return id;
   }
 
+  async saveTruck(id: string, isNew: boolean, body: Omit<TruckCreate, 'id'>) {
+    if (isNew) await this.#enqueue({ kind: 'truck', method: 'create', id, body: { id, ...body } }); else await this.#edit('truck', id, body);
+  }
+  async saveVendor(patch: VendorPatch) { if (this.state.vendor) await this.#edit('vendor', this.state.vendor.id, patch); }
+
   async createStop(body: Omit<StopCreate, 'id'>): Promise<string> {
     const id = crypto.randomUUID();
     await this.#enqueue({ kind: 'stop', method: 'create', id, body: { id, ...body } });
@@ -94,7 +99,7 @@ export class Store {
   updateStop(id: string, patch: StopEdit) { return this.#edit('stop', id, patch); }
 
   /** A change the server refused was never applied, so an edit corrects it in place. Otherwise the edit is sent as its own change. */
-  async #edit(kind: 'stop' | 'location', id: string, patch: object) {
+  async #edit(kind: Change['kind'], id: string, patch: object) {
     const refused = this.state.changes.find((c) => c.id === id && c.problem && c.method !== 'delete');
     if (!refused) { await this.#enqueue({ kind, method: 'patch', id, body: { ...patch } }); return; }
     const { problem: _, ...rest } = refused;
