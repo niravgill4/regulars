@@ -224,6 +224,8 @@ test('offline and unreachable: nothing is lost, and leaving keeps the file', asy
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Import sales' }).click();
   await expect(page.getByText('sales.csv')).toBeVisible();
+  // The file is checked again on the way back. Go offline only once that has finished.
+  await expect(add(page, '1 stop')).toBeEnabled();
   await context.setOffline(true);
   await expect(page.getByText('You’re offline. Nothing can be added right now.')).toBeInViewport();
   await expect(add(page, '1 stop')).toBeDisabled();
