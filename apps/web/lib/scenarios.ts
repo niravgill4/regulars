@@ -45,6 +45,9 @@ export const hoursText = (start: string | null, end: string | null) => (start &&
 /** How often a stop really happens, when it is not every week. */
 export const oftenText = (share: number) => (share >= 0.85 ? null : `about ${Math.max(1, Math.round(share * 10))} in 10 weeks`);
 
+/** The server writes times as 16:00. Shows them the way the owner's device does. */
+export const localTimes = (text: string) => text.replace(/\b([01]\d|2[0-3]):[0-5]\d\b/g, (time) => formatTime(time));
+
 /** Reads what the owner filled in. Gives either a change to send or what to fix. */
 export function toChange(d: Draft, slots: ScheduleSlot[], manyTrucks: boolean): { change: ScenarioChange } | { errors: DraftErrors } {
   const errors: DraftErrors = {};
@@ -174,7 +177,7 @@ export const isGoing = (s: Pick<Scenario, 'status'>) => s.status === 'queued' ||
 
 /** "Move Thursday from A to B. Raise prices by 10%." with the rest counted, for one line in the list. */
 export function summaryLine(summary: string[]): string {
-  const [first = '', ...rest] = summary;
+  const [first = '', ...rest] = summary.map(localTimes);
   return rest.length ? `${first.replace(/\.$/, '')}, and ${plural(rest.length, 'more change')}` : first.replace(/\.$/, '');
 }
 

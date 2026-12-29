@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Range, Result } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import { formatDate, todayIn } from '@/lib/dates';
-import { accuracyText, barPositions, countFormat, effectText, moneyFormat, rangeText, shareFormat, verdict, type Format } from '@/lib/scenarios';
+import { accuracyText, barPositions, countFormat, effectText, localTimes, moneyFormat, rangeText, shareFormat, verdict, type Format } from '@/lib/scenarios';
 import { plural } from '@/lib/words';
 import { ChangeRange } from './amount-range';
 import { Notice, Skeleton } from './ui';
@@ -102,7 +102,7 @@ export function Results({ result: r, currency, timezone }: { result: Result; cur
 
       <section aria-labelledby="summary" className="space-y-3">
         <h2 id="summary" className="text-lead">In short</h2>
-        {r.narrative.text.split(/\n\s*\n/).filter((p) => p.trim()).map((p, i) => <p key={i}>{p.trim()}</p>)}
+        {r.narrative.text.split(/\n\s*\n/).filter((p) => p.trim()).map((p, i) => <p key={i}>{localTimes(p.trim())}</p>)}
         <p className="text-small text-ink-2">Run on {formatDate(todayIn(timezone, new Date(r.created_at)), { month: 'long', day: 'numeric', year: 'numeric' })}. {plural(r.draws, 'simulation')} of {plural(r.weeks, 'week')}.</p>
       </section>
     </div>
