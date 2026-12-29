@@ -1,0 +1,85 @@
+# Forecast engine (Phases 3 and 4)
+
+Python, in `packages/forecast`. Every number comes from the model below. No language model is involved.
+
+    cd packages/forecast
+    uv sync
+    uv run pytest          # about 3 minutes
+
+## Calling it
+
+JSON in on stdin, JSON out on stdout: `uv run python -m regulars_forecast`.
+
+| Request | Returns |
+|---|---|
+| `{"command":"calibrate","history":H,"as_of":"2026-12-28","seed":7,"draws":500}` | data state, calibration record, limitations, assumptions, parameter ranges, `parameter_draws` |
+| `{"command":"forecast","history":H,"calibration":<the above>,"weeks":12,"as_of":"2026-12-28"}` | P10/P50/P90 weekly sales, stops, orders, retention at 4 and 12 weeks, by group and location |
+
+`H` is `{"locations":[{id,type,name}],"trucks":[{id,capacity_per_hour}],"stops":[...]}`. Stops use the
+API's field names, with `precip_mm` at the top level. Exit code 0 is success, 1 a bad request, 2 not enough
+data. `as_of` is today's date and defaults to it. Rows after `as_of`, and rows with nothing logged and not
+cancelled, are ignored. A figure nobody logged is `null` in the output: no order counts means no order
+forecast, no sales figures means no money forecast. `by_location` figures are averages over the horizon,
+so narrower than the typical-week range above them. In Python: `calibrate`, `forecast`, `Plan`, `simulate`, `compare`.
+
+Store the whole calibrate result in `calibration_records.engine_output`.
+
+## The model
+
+As build prompt 5.4: a logit choice over the stops open that day, against not visiting. Terms: base,
+location, weekday and daypart, price, rain over a threshold, event day, loyalty times habit. Habit is
+per group and location, decays by half-life and rises with the chance of having visited.
+
+Choices where the prompt left room:
+- Loyalty is a fixed strength. What grows with repeat visits and fades with gaps is habit.
+- Daily order counts are negative binomial. A sold-out stop counts as "at least this many".
+- Priors are in `priors.yaml`. The posterior is sampled with 64 Metropolis chains.
+- Order value and cancellation rates come straight from the history, outside the choice model.
+- Future event days are drawn at each location's past rate. Future weather is drawn from past days.
+- After a gap of more than 7 days with nothing logged, habit carries on from where it was left.
+- "Regular visits" are all modelled orders. Records can't separate regulars from walk-ups.
+- A "typical week" range covers one week. Scenario differences are averages over the horizon.
+- Stops whose hours overlap on a weekday are alternatives in the forward plan. Others can both happen.
+- Backtest scores skip weeks where a stop is missing that figure.
+- Ranges are widened only when far too few holdout weeks fell inside them. Stop counts never are.
+- The holdout is never more than half the stops, so there is something left to fit on at 8 to 15 weeks.
+- `basic` was added to the calibration statuses (6.3 has it, 3.1 did not).
+
+## What the data can and cannot tell
+
+This matters for the screens and the copy.
+
+**Recovered** on the fixtures, against the parameters that generated them: expected orders per stop
+(mean error within 10%), the effect of 10 mm of rain (within 0.12), the ratio between two locations
+(within 15%).
+
+**Not recovered:** group sizes, the split into groups, and each group's own parameters. Daily totals do
+not carry that information. Three checks in `tests/test_calibration.py`:
+- doubling every group's size, with lower base utilities, moves the expected orders by about half
+  the day-to-day noise or less;
+- the Cramer-Rao bound at the true parameters puts the standard error of each group's share of visits
+  above 10 points, so no unbiased method could do better;
+- `test_recovers_the_true_segment_parameters` is the literal test of 10.4. It is marked as an expected
+  failure, and will flag if it ever starts passing.
+
+So the engine fits one group, `all_regulars`, and says why. The estimate of "how many regulars" rests
+on the `size_multiplier` prior (a person comes to about 1 stop in 5), not on the records. The wording
+"42 weekly regulars, 60 route followers, 120 occasional" in 5.2 is not available from daily totals.
+Customer-level data (Part 9, V2) is what would change that.
+
+**Price:** prices are flat in every history so far, so price sensitivity is the prior.
+
+## Backtest on the fixtures
+
+See the table in `BUILD-LOG.md`. The office truck's error is high because of stops that were called off:
+some weeks ran 2 or 3 of 5 planned stops, which nobody can know in advance, and the true parameters miss
+by about as much. `diagnostics.mape_revenue_for_stops_that_ran` gives the error with the weather and the
+called-off stops known. It is small. The record's `mape_revenue` is the honest forecasting error and is
+what the screens should show.
+
+## Left for Phase 5
+- Mapping the scenario changes of 5.8 onto a `Plan` (`carry_over`, `without_location`, `price_change`,
+  `skip_rain_above_mm` exist). A location added since calibration already gets a wide estimate.
+- The job queue and API route that run `calibrate` and `forecast` and store the records.
+- The `regulars` table: fill it from `result.regulars` and `parameter_ranges`.
+- A weather forecast, when there is one, goes in `Plan.forecast_precip_mm`.

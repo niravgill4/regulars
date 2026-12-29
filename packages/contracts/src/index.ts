@@ -9,7 +9,8 @@ export const EVENT_FLAGS = ['none', 'nearby_event', 'holiday', 'school_break', '
 export const CANCEL_REASONS = ['weather', 'permit', 'equipment', 'low_expected', 'other'] as const;
 export const SEGMENTS = ['loyal_local', 'route_follower', 'occasional', 'office_worker', 'event_goer', 'all_regulars'] as const;
 export const SCENARIO_STATUSES = ['draft', 'queued', 'running', 'done', 'failed'] as const;
-export const CALIBRATION_STATUSES = ['learning', 'ready', 'stale'] as const;
+// 'basic' is the second data state of build prompt 6.3. 'stale' wins over 'basic' and 'ready'.
+export const CALIBRATION_STATUSES = ['learning', 'basic', 'ready', 'stale'] as const;
 
 const id = z.uuid();
 const name = z.string().trim().min(1).max(120);
