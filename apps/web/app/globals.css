@@ -1,69 +1,100 @@
 @import 'tailwindcss';
 
+/* Only the figures, all one width. The typeface's own tabular setting widens commas and points as well. */
+@font-face {
+  font-family: Digits; font-style: normal; font-display: swap; font-weight: 400 900;
+  src: url('../../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+30-39; font-feature-settings: 'tnum';
+}
+
 @theme inline {
+  --breakpoint-md: 820px;
+  --breakpoint-lg: 1100px;
+  --breakpoint-xl: 1240px;
   --color-*: initial;
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
   --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-tint: var(--tint);
   --color-loss: var(--loss);
   --color-gain: var(--gain);
   --color-range: var(--range);
   --color-line: var(--line);
+  --color-line-2: var(--line-2);
   --color-wash: var(--wash);
+  --color-note: var(--note);
+  --color-note-ink: var(--note-ink);
+  --color-rail: var(--rail);
+  --color-rail-on: var(--rail-on);
+  --color-rail-ink: var(--rail-ink);
   --radius-*: initial;
+  --radius-panel: var(--r-panel);
   --radius-card: var(--r-card);
   --radius-input: var(--r-input);
   --radius-pill: var(--r-pill);
-  --font-sans: 'Hanken Grotesk Variable', sans-serif;
-  --text-label: 0.8125rem;
-  --text-small: 0.9375rem;
-  --text-body: 1.0625rem;
-  --text-lead: 1.25rem;
-  --text-title: 1.75rem;
-  --text-figure: 2rem;
-  --text-hero: clamp(2.75rem, 14vw, 3.5rem);
+  --font-sans: Digits, 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-weight-normal: 450;
+  --font-weight-medium: 560;
+  --font-weight-bold: 650;
+  --font-weight-heavy: 700;
+  --text-label: var(--fs-label);
+  --text-small: var(--fs-small);
+  --text-body: var(--fs-body);
+  --text-lead: var(--fs-lead);
+  --text-title: var(--fs-title);
+  --text-figure: var(--fs-figure);
+  --text-hero: var(--fs-hero);
+  --shadow-float: 0 0 0 1px rgb(21 25 29 / 0.07), 0 1px 2px rgb(21 25 29 / 0.08), 0 10px 28px -6px rgb(21 25 29 / 0.2);
+}
+
+/* A phone in the hand gets larger text than a screen on a desk. */
+:root { --fs-label: 0.8125rem; --fs-small: 0.875rem; --fs-body: 1rem; --fs-lead: 1.0625rem; --fs-title: 1.5rem; --fs-figure: 1.625rem; --fs-hero: 2.125rem; }
+@media (min-width: 820px) {
+  :root { --fs-label: 0.78125rem; --fs-small: 0.8125rem; --fs-body: 0.875rem; --fs-lead: 1rem; --fs-title: 1.375rem; --fs-figure: 1.875rem; --fs-hero: 2.5rem; }
 }
 
 @layer base {
-  html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
-  body {
-    background: var(--paper); color: var(--ink);
-    font-size: 1.0625rem; line-height: 1.5; font-weight: 400;
-    -webkit-tap-highlight-color: transparent;
-  }
-  h1, h2, h3, b, strong { font-weight: 700; }
-  h1, h2 { text-wrap: balance; }
+  html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+  body { background: var(--paper); color: var(--ink); font-size: var(--fs-body); line-height: 1.42; font-weight: 450; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3, b, strong { font-weight: 650; }
+  h1, h2 { text-wrap: balance; letter-spacing: -0.015em; }
   button, select, summary, label:has(input[type='checkbox']) { cursor: pointer; }
+  button:disabled { cursor: default; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (prefers-color-scheme: dark) { :focus-visible { outline-color: var(--loss); } }
   dialog { color: inherit; }
-  /* Keeps a focused control clear of a button row that sticks to the bottom. */
-  html:has([data-dock]) { scroll-padding-bottom: 10rem; }
 }
 
-/* A message must not cover the button row that sticks to the bottom. */
-html:has([data-dock]) [data-toast] { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
-
-@utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+@utility num { letter-spacing: -0.02em; }
+@utility figure { font-weight: 700; letter-spacing: -0.032em; line-height: 1.08; }
 @utility field {
-  width: 100%; min-height: 52px; padding: 0 14px; background: var(--paper); color: var(--ink);
-  border: 1px solid var(--ink-2); border-radius: var(--r-input); font-size: 1.0625rem;
+  width: 100%; min-height: 48px; padding: 0 12px; background: var(--paper); color: var(--ink);
+  border: 1px solid #868e94; border-radius: var(--r-input); font-size: var(--fs-body);
   &:focus-visible { outline-offset: 0; border-color: transparent; }
   &[aria-invalid='true'] { border: 2px solid var(--ink); }
+  @media (min-width: 820px) { min-height: 40px; }
+}
+select.field, select.quiet-select {
+  appearance: none; padding-right: 30px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234d555c' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.500 6.500 3.500 3.500 3.500-3.500'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
 }
 @utility rise { animation: rise var(--dur) ease-out; }
-@utility skeleton { background: var(--range); border-radius: 6px; opacity: 0.6; }
-
-@utility spread { animation: spread 600ms ease-out; }
-
-@keyframes spread { from { transform: scaleX(0); } }
+@utility skeleton { background: var(--line); border-radius: 6px; }
 @keyframes rise { from { opacity: 0; transform: translateY(var(--rise)); } }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
 
-dialog.sheet { transition: opacity var(--dur) ease-out; }
+/* Charts */
+.chart { display: block; width: 100%; overflow: visible; }
+.chart text { font-size: 12.500px; fill: var(--ink-3); }
+.chart [data-tip] { outline-offset: -1px; }
+
 dialog.sheet[open] { animation: rise var(--dur) ease-out; }
-dialog.sheet::backdrop { background: rgb(18 18 18 / 0.5); }
+@media (min-width: 820px) { dialog.sheet[open] { animation-name: slide-in; } }
+dialog.sheet::backdrop { background: rgb(21 25 29 / 0.35); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }

@@ -10,6 +10,28 @@ const calibration = {
 };
 const WEEK = { revenue_cents: r(212000, 251000, 298000), stops: r(2, 3, 3), orders: r(161, 188, 221), regular_visits: r(161, 188, 221), unmet_revenue_cents: r(0, 3000, 9000) };
 
+/** Mondays from `from` weeks after the coming one, so negative numbers are past weeks. */
+const monday = (from: number) => {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7) + from * 7);
+  return day.toISOString().slice(0, 10);
+};
+const weeklySales = () => ({
+  // Eight weeks back, one of them (the third) above its range: 7 of 8, as coverage_p10_p90 says.
+  past: [228000, 261000, 312000, 240000, 219000, 282000, 255000, 247000].map((actual_cents, i) => ({ week: monday(i - 8), actual_cents, ...r(212000, 251000, 298000) })),
+  next: Array.from({ length: 12 }, (_, i) => ({ week: monday(i), ...r(212000, 251000, 298000) })),
+});
+/** A bell shape with a range's own middle and spread, in 36 bins from $1,500 to $3,300. */
+const shares = ({ p10, p50, p90 }: Range) => {
+  const weights = Array.from({ length: 36 }, (_, i) => {
+    const x = 150000 + i * 5000 + 2500;
+    return Math.exp(-0.5 * ((x - p50) / (((x < p50 ? p50 - p10 : p90 - p50)) / 1.2816)) ** 2);
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => w / total);
+};
+const CHANGED_REVENUE = r(195000, 247000, 303000);
+
 export type WhatIf = {
   /** How runs end. 'going' never ends. */
   ends: 'done' | 'failed' | 'going';
@@ -40,8 +62,9 @@ export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<W
     id: s.result_id!, scenario_id: s.id, created_at: '2026-12-29T18:00:00Z', weeks: 12, draws: 500, changes: s.changes, summary: s.summary,
     confidence: { level: 'low', reasons: ['Office Park has too few stops to know well.'] }, data_state: 'basic', stale: false, stale_message: null,
     baseline: { weekly: WEEK, retention: { '4': r(0.9, 0.95, 1), '12': r(0.8, 0.9, 0.98) } },
-    scenario: { weekly: { ...WEEK, revenue_cents: r(195000, 247000, 303000) }, retention: { '4': r(0.82, 0.91, 0.98), '12': r(0.7, 0.85, 0.97) } },
+    scenario: { weekly: { ...WEEK, revenue_cents: CHANGED_REVENUE }, retention: { '4': r(0.82, 0.91, 0.98), '12': r(0.7, 0.85, 0.97) } },
     delta: { revenue_cents: r(-18000, -4000, 6000), stops: r(0, 0, 0), orders: r(-3, -1, 1), regular_visits: r(-3, -1, 1), retention: { '4': r(-0.08, -0.04, 0), '12': r(-0.1, -0.05, 0) } },
+    better_share: 0.3, weekly_distribution: { bin_cents: 5000, start_cents: 150000, baseline: shares(WEEK.revenue_cents), scenario: shares(CHANGED_REVENUE) },
     by_location: places.map((p, i) => ({
       location_id: p.id, name: p.name, baseline: { revenue_cents: r(1, 2, 3), orders: null }, scenario: { revenue_cents: r(1, 2, 3), orders: null },
       delta: { revenue_cents: i ? r(82000, 96000, 110000) : r(-112000, -100000, -91000), orders: null }, effect: i ? 'gains' : 'loses',
@@ -68,7 +91,7 @@ export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<W
     if (path === '/schedule') return send({ slots, missing: { weeks: 0, stops: 0 } });
     if (path === '/model') {
       return send({ data_state: 'basic', missing: { weeks: 0, stops: 0 }, stale: false, stale_message: null, up_to_date: true, calibration, regulars_estimate: { estimated: r(60, 110, 210), is_guess: true },
-        came_last_4_weeks: null, card_regulars: null, limitations: [], assumptions: [], simple_averages: { stops: 24, revenue_per_stop_cents: 90000, orders_per_stop: 70 }, run: null, ...state.model } satisfies ModelStatus);
+        came_last_4_weeks: null, weekly_sales: weeklySales(), card_regulars: null, limitations: [], assumptions: [], simple_averages: { stops: 24, revenue_per_stop_cents: 90000, orders_per_stop: 70 }, run: null, ...state.model } satisfies ModelStatus);
     }
     if (path === '/model/refresh') return send(run('queued', 'Reading your newest stops.'), 202);
     if (path === '/scenarios/preview') return send({ summary: body!.changes.map(say), slots, confidence: { level: 'low', reasons: ['Office Park has too few stops to know well.'] }, missing: { weeks: 0, stops: 0 } });
@@ -106,8 +129,12 @@ export async function logHistory(page: Page) {
     const post = async (path: string, body: object) => { const reply = await fetch(`/api/vendors${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!reply.ok) throw new Error(await reply.text()); };
     const vendor = (await get<{ id: string }>(''))[0]!.id;
     const truck = (await get<{ id: string }>(`/${vendor}/trucks`))[0]!.id;
-    await post(`/${vendor}/locations`, { id: crypto.randomUUID(), name: 'Office Park', type: 'office', typical_start: '11:30', typical_end: '14:00' });
+    await post(`/${vendor}/locations`, { id: crypto.randomUUID(), name: 'Office Park', type: 'office', typical_start: '11:30', typical_end: '14:00', lat: 41.88, lng: -87.63 });
     const places = await get<{ id: string; name: string }>(`/${vendor}/locations`);
+    // Both on the map, in the made-up town of town.ts.
+    const first = places.find((p) => p.name !== 'Office Park')!;
+    const moved = await fetch(`/api/vendors/${vendor}/locations/${first.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat: 41.892, lng: -87.645 }) });
+    if (!moved.ok) throw new Error(await moved.text());
     for (let week = 0; week < 12; week++) {
       for (const [i, place] of places.entries()) {
         await post(`/${vendor}/stops`, {

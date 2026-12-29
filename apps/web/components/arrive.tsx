@@ -44,11 +44,11 @@ export function useArrive() {
 }
 
 export function ArrivalSteps({ arrival, arrive, open, setUpNew }: ReturnType<typeof useArrive>) {
-  if (arrival.step === 'error') return <div><FieldError>Couldn’t reach Regulars. Check your signal.</FieldError><Button className="mt-4" onClick={() => void arrive()}>Try again</Button></div>;
+  if (arrival.step === 'error') return <div><FieldError>Couldn’t reach Regulars. Check your connection.</FieldError><Button className="mt-4" onClick={() => void arrive()}>Try again</Button></div>;
   if (arrival.step === 'other-owner') {
     return (
       <div>
-        <h1 className="text-title">This phone has someone else’s stops</h1>
+        <h1 className="text-title">This device has someone else’s stops</h1>
         <p className="mt-3">{plural(arrival.unsent, 'change')} from another account {arrival.unsent === 1 ? 'was' : 'were'} never sent. Sign in with that account to send {arrival.unsent === 1 ? 'it' : 'them'}.</p>
         <Button kind="quiet" wide className="mt-6" onClick={() => void arrive({ dropUnsent: true })}>Delete {arrival.unsent === 1 ? 'it' : 'them'} and continue</Button>
       </div>
@@ -59,7 +59,7 @@ export function ArrivalSteps({ arrival, arrive, open, setUpNew }: ReturnType<typ
       <div>
         <h1 className="text-title">Which truck?</h1>
         <ul className="mt-5 divide-y divide-line border-y border-line">
-          {arrival.vendors.map((v) => <li key={v.id}><button type="button" onClick={() => void open(v.id)} className="min-h-15 w-full py-3 text-left font-bold active:bg-wash">{v.name}</button></li>)}
+          {arrival.vendors.map((v) => <li key={v.id}><button type="button" onClick={() => void open(v.id)} className="min-h-12 w-full py-3 text-left font-bold hover:bg-wash">{v.name}</button></li>)}
         </ul>
         <Button kind="quiet" wide className="mt-6" onClick={setUpNew}>Set up a new truck</Button>
       </div>

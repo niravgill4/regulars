@@ -1,10 +1,11 @@
 'use client';
-import { FileUp, X } from 'lucide-react';
+import { FileUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ImportPreview, ImportResult } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import { STOPS_TEMPLATE } from '@regulars/importers/template';
+import { Task } from '@/components/front';
 import { ImportReview } from '@/components/import-review';
 import { useLoaded, useOnline, useRegulars, useStore } from '@/components/store-provider';
 import { SyncNotice } from '@/components/sync-notice';
@@ -96,15 +97,12 @@ export default function Import() {
   }
 
   const startOver = () => { latest.current++; keepImport(null); setFile(null); setPreview(null); setResult(null); setFailure(null); setFileError(''); setBusy(null); };
-  const leave = () => router.push(new URLSearchParams(window.location.search).get('from') === 'setup' ? '/setup' : '/settings');
+  const leave = () => { const from = new URLSearchParams(window.location.search).get('from'); router.push(from === 'setup' || from === 'settings' ? `/${from}` : '/sales'); };
   const frame = (title: string, children: React.ReactNode) => (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 pt-[calc(1.25rem+env(safe-area-inset-top))]">
-      <header className="flex items-start justify-between gap-4">
-        <h1 ref={heading} tabIndex={-1} className="pt-2 text-title leading-tight outline-none">{title}</h1>
-        <button type="button" aria-label="Close" onClick={leave} className="-mr-3 grid size-12 shrink-0 place-items-center rounded-input active:bg-wash"><X aria-hidden strokeWidth={stroke} /></button>
-      </header>
+    <Task onClose={leave}>
+      <h1 ref={heading} tabIndex={-1} className="text-title leading-tight outline-none">{title}</h1>
       {children}
-    </main>
+    </Task>
   );
 
   if (ready === 'failed') return frame('Import sales', <div className="mt-6"><Notice title="This browser won’t let Regulars save anything.">Private browsing often turns storage off. Open Regulars in a normal window.</Notice></div>);
@@ -134,7 +132,7 @@ export default function Import() {
   }
 
   return frame('Import sales', (
-    <div className="pb-16">
+    <div>
       <p className="mt-3">Add past stops from a sales file, so forecasts can start sooner. We show you what’s in the file first. Nothing is added until you say so.</p>
       {notices}
       {truckChoices && (
@@ -142,7 +140,7 @@ export default function Import() {
       )}
       <input ref={input} type="file" hidden aria-label="Sales file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values,text/comma-separated-values,application/csv,application/vnd.ms-excel"
         onChange={(e) => { const chosen = e.target.files?.[0]; e.target.value = ''; void choose(chosen); }} />
-      <Button wide className="mt-7 min-h-18 text-lead" disabled={!online || busy !== null}
+      <Button className="mt-7" disabled={!online || busy !== null}
         onClick={() => (truckChoices && !truckId ? setTruckError('Pick a truck first.') : input.current?.click())}>
         <FileUp aria-hidden strokeWidth={stroke} />{busy === 'reading' ? 'Opening…' : 'Choose a file'}
       </Button>
@@ -184,14 +182,14 @@ function Done({ result, onAgain }: { result: ImportResult; onAgain: () => void }
     result.stops.different > 0 && `${formatCount(result.stops.different)} already logged with different numbers. We left ${result.stops.different === 1 ? 'it' : 'them'} as you had ${result.stops.different === 1 ? 'it' : 'them'}.`,
   ].filter(Boolean);
   return (
-    <div className="pb-16">
+    <div>
       <p className="mt-6"><span className="num block text-hero leading-none font-bold">{formatCount(result.created)}</span><span className="mt-2 block text-lead">{result.created === 1 ? 'stop added' : 'stops added'}</span></p>
       {lines.length > 0 && <ul className="mt-6 divide-y divide-line border-y border-line">{lines.map((line) => <li key={String(line)} className="py-3">{line}</li>)}</ul>}
       {(connection === 'unreachable' || connection === 'signed-out') && (
-        <div className="mt-6"><Notice title="Your stops are saved, but not on this phone yet." actions={<Button kind="quiet" onClick={() => void store?.sync({ pull: true })}>Try again</Button>}>We couldn’t fetch them. They will show up once the connection is back.</Notice></div>
+        <div className="mt-6"><Notice title="Your stops are saved, but not on this device yet." actions={<Button kind="quiet" onClick={() => void store?.sync({ pull: true })}>Try again</Button>}>We couldn’t fetch them. They will show up once the connection is back.</Notice></div>
       )}
       <div className="mt-8 space-y-2">
-        <Button wide onClick={() => router.push('/stops')}>See your stops</Button>
+        <Button wide onClick={() => router.push('/sales')}>See your stops</Button>
         <Button kind="text" className="w-full" onClick={onAgain}>Import another file</Button>
       </div>
     </div>

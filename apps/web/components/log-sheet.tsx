@@ -92,10 +92,10 @@ export function LogSheet({ stopId, date: firstDate, onClose, onOpenStop }: { sto
       } else await store.createStop(next as Parameters<typeof store.createStop>[0]);
     } catch {
       setSaving(false);
-      toast({ text: 'Couldn’t save on this phone. Check that it has free space, then try again.' });
+      toast({ text: 'Couldn’t save on this device. Check that it has free space, then try again.' });
       return;
     }
-    toast({ text: online && connection !== 'unreachable' ? 'Saved.' : 'Saved on this phone, will sync when online.' });
+    toast({ text: online && connection !== 'unreachable' ? 'Saved.' : 'Saved on this device, will sync when online.' });
     onClose();
   }
 
@@ -128,7 +128,7 @@ export function LogSheet({ stopId, date: firstDate, onClose, onOpenStop }: { sto
             </div>
           )}
           <Chips legend="Where" options={locationOptions} value={locationId} onChange={edit(setLocationId)} error={errors.location}
-            extra={<button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-12 items-center gap-1 rounded-pill px-3 font-bold active:bg-wash"><Plus aria-hidden size={20} strokeWidth={stroke} />Add</button>} />
+            extra={<button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 rounded-input px-3 md:min-h-10 font-bold hover:bg-wash"><Plus aria-hidden size={20} strokeWidth={stroke} />Add</button>} />
           {activeTrucks.length > 1 && <Chips legend="Truck" options={activeTrucks.map((t) => ({ value: t.id, label: t.name }))} value={truckId} onChange={edit(setTruckId)} />}
 
           {!cancelled && (
@@ -137,13 +137,13 @@ export function LogSheet({ stopId, date: firstDate, onClose, onOpenStop }: { sto
                 {(p) => (
                   <div className="relative">
                     <span aria-hidden className="absolute inset-y-0 left-3.5 flex items-center text-figure text-ink-2">{currencySymbol(vendor?.currency ?? 'USD')}</span>
-                    <input {...p} inputMode="decimal" autoComplete="off" className="field num min-h-18 text-figure! font-bold" value={sales} onChange={(e) => edit(setSales)(e.target.value)}
+                    <input {...p} inputMode="decimal" autoComplete="off" className="field num min-h-14! text-figure! font-bold" value={sales} onChange={(e) => edit(setSales)(e.target.value)}
                       style={{ paddingLeft: `calc(1.25rem + ${currencySymbol(vendor?.currency ?? 'USD').length} * 1.1rem)` }} />
                   </div>
                 )}
               </Field>
               <Field label="Orders" error={errors.orders}>
-                {(p) => <input {...p} inputMode="numeric" autoComplete="off" className="field num min-h-18 text-figure! font-bold" value={orders} onChange={(e) => edit(setOrders)(e.target.value)} />}
+                {(p) => <input {...p} inputMode="numeric" autoComplete="off" className="field num min-h-14! text-figure! font-bold" value={orders} onChange={(e) => edit(setOrders)(e.target.value)} />}
               </Field>
             </div>
           )}
@@ -207,7 +207,7 @@ function Row({ label, summary, open: forced = false, onOpen, children }: { label
   const shown = open || forced;
   return (
     <div>
-      <button type="button" aria-expanded={shown} onClick={() => { setOpen(!shown); if (!shown) onOpen?.(); }} className="flex min-h-13 w-full items-center gap-4 text-left active:bg-wash">
+      <button type="button" aria-expanded={shown} onClick={() => { setOpen(!shown); if (!shown) onOpen?.(); }} className="flex min-h-11 w-full items-center gap-4 text-left hover:bg-wash">
         <span className="w-20 shrink-0 text-ink-2">{label}</span>
         <span className="num min-w-0 flex-1 tracking-normal">{summary}</span>
         <span className="font-bold underline decoration-1 underline-offset-4">{shown ? 'Done' : 'Edit'}<span className="sr-only"> {label.toLowerCase()}</span></span>

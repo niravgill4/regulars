@@ -7,7 +7,7 @@ import { Button } from './ui';
 let mounted = 0;
 
 /**
- * Full height on a phone, a centered panel on a wide screen. The phone's back button closes it.
+ * Full height on a phone, a drawer at the right on a wide screen. The phone's back button closes it.
  * With unsaved work it asks before closing.
  */
 export function Sheet({ title, dirty = false, onClose, children }: { title: string; dirty?: boolean; onClose: () => void; children: React.ReactNode }) {
@@ -42,17 +42,17 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
   const tryClose = () => (dirty ? setAsking(true) : onClose());
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); tryClose(); }}
-      className="sheet m-0 h-dvh max-h-none w-full max-w-none bg-paper md:m-auto md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-card md:border md:border-line">
-      <div className="flex h-full flex-col md:max-h-[90dvh]">
-        <header className="flex items-center justify-between gap-4 border-b border-line pt-[env(safe-area-inset-top)] pr-2 pl-5">
-          <h2 className="py-3 text-lead">{title}</h2>
-          <button type="button" aria-label="Close" onClick={tryClose} className="grid size-12 place-items-center rounded-input active:bg-wash"><X aria-hidden strokeWidth={stroke} /></button>
+      className="sheet m-0 h-dvh max-h-none w-full max-w-none bg-paper md:ml-auto md:w-[440px]">
+      <div className="flex h-full flex-col">
+        <header className="flex items-center justify-between gap-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pr-3 pl-5 md:pl-6.5">
+          <h2 className="py-3 text-title">{title}</h2>
+          <button type="button" aria-label="Close" onClick={tryClose} className="grid size-11 shrink-0 place-items-center rounded-input hover:bg-wash"><X aria-hidden strokeWidth={stroke} /></button>
         </header>
         {asking && (
-          <div role="alertdialog" aria-label="Unsaved changes" className="border-b border-line bg-wash px-5 py-4">
+          <div role="alertdialog" aria-label="Unsaved changes" className="bg-note px-5 py-4 text-note-ink md:px-6.5">
             <p className="font-bold">You haven’t saved this yet.</p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 whitespace-nowrap">
-              <Button kind="quiet" onClick={() => setAsking(false)} autoFocus>Keep editing</Button>
+              <Button kind="quiet" className="text-ink" onClick={() => setAsking(false)} autoFocus>Keep editing</Button>
               <Button kind="text" onClick={onClose}>Close without saving</Button>
             </div>
           </div>
@@ -64,7 +64,7 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
 }
 
 /** The scrolling part and the fixed button row of a sheet. */
-export const SheetBody = ({ children }: { children: React.ReactNode }) => <div className="flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-6">{children}</div>;
+export const SheetBody = ({ children }: { children: React.ReactNode }) => <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 pt-3 pb-6 md:px-6.5">{children}</div>;
 export const SheetFooter = ({ children }: { children: React.ReactNode }) => (
-  <footer className="border-t border-line px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{children}</footer>
+  <footer className="border-t border-line px-5 pt-3 md:px-6.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{children}</footer>
 );

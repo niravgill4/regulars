@@ -63,7 +63,7 @@ Types: `packages/contracts/src/scenarios.ts`. All paths below start with `/api/v
 
 ### Changes
 
-`changes` holds 1 to 10 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.
+`changes` holds 1 to 40 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.
 
 | `type` | Fields |
 |---|---|
@@ -106,6 +106,25 @@ A change that does not fit the current schedule (dropping a stop that isn't ther
 - When `card_regulars` is `ok`, show it in place of that guess. See "Regulars from card codes".
 - Show `calibration`, `confidence.reasons`, `assumptions` and `disclaimer` on every result.
 - `stale_message`, when set, is the banner of 6.3.
+
+### Chart figures
+
+All money is cents. They come from the same simulations as the ranges. Both fields can be `null`: show no chart, not zeros.
+
+**`ModelStatus.weekly_sales`** (type `WeeklySales`): `{ past, next }`, each week as `{ week, p10, p50, p90 }`; `week` is a Monday, `YYYY-MM-DD`.
+
+- `past` adds `actual_cents`. These are the backtest weeks behind `mape_revenue` and `coverage_p10_p90`: counting `actual_cents` from `p10` to `p90` gives `coverage_p10_p90` × the number of weeks.
+- A past week is 7 days ending on the weekday of the last stop fitted, named by the Monday inside it. It runs Monday to Sunday only when that stop was on a Sunday.
+- There are `holdout_weeks` of them, less any week where a stop has no sales figure (those are not scored either). Empty without a backtest.
+- Past ranges are as scored, never widened. So with `ranges_widened` they are narrower than `next` and the forecasts.
+- `next` is the 12 calendar weeks, Monday to Sunday, from the first Monday that is today or later, if the current schedule carries on. Widened like the forecasts. Fewer than 12 only if nothing has been logged for about a year.
+- `null`: no calibration, no sales figures, or a calibration made before this field was added. Such a calibration reads as `up_to_date: false`, so the next refresh replaces it.
+
+**`Result.better_share`**: share (0 to 1) of paired simulations where average weekly sales with the change beat today's schedule. Ties count half. It uses the same differences as `delta.revenue_cents`, widened the same way.
+
+**`Result.weekly_distribution`**: `{ bin_cents, start_cents, baseline, scenario }`. A histogram of one typical week's sales over every simulation and week, the same draws as `weekly.revenue_cents`. Bin `i` runs from `start_cents + i × bin_cents` up to the next. 24 to 40 bins of a round width, the same for both; each array is a share that sums to 1 within rounding.
+
+Both `Result` fields are `null` without sales figures, and on results made before they were added (run the scenario again to get them).
 
 ### Regulars from card codes
 

@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrivalSteps, useArrive } from '@/components/arrive';
+import { Front } from '@/components/front';
 import { useOnline, useRegulars } from '@/components/store-provider';
 import { Button, Field } from '@/components/ui';
 import { auth } from '@/lib/auth';
@@ -15,7 +16,7 @@ export default function Welcome() {
   const [error, setError] = useState('');
   const [step, setStep] = useState<'email' | 'sending' | 'sent'>('email');
 
-  // Someone already signed in, or offline with a truck on this phone, goes straight to it.
+  // Someone already signed in, or offline with a truck on this device, goes straight to it.
   const { vendorId, ownerId } = meta;
   useEffect(() => {
     if (ready !== true || !vendorId) return;
@@ -38,9 +39,7 @@ export default function Welcome() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-10">
-      <p className="text-lead font-bold">Regulars</p>
-      <div className="mt-[14vh]">
+    <Front>
         {arrive.arrival.step !== 'idle' && arrive.arrival.step !== 'busy' ? <ArrivalSteps {...arrive} />
           : step === 'sent' ? (
             <div role="status">
@@ -50,14 +49,14 @@ export default function Welcome() {
             </div>
           ) : (
             <>
-              <h1 className="text-title leading-tight">See what your route change would do to your regulars before you make it.</h1>
+              <h1 className="text-title leading-tight md:text-figure">See what your route change would do to your regulars before you make it.</h1>
+              <p className="mt-3 text-ink-2">Enter your email and we’ll send a link to sign in. New here? The same link sets up your truck.</p>
               <form noValidate onSubmit={send} className="mt-8 space-y-4">
                 <Field label="Email" error={error}>{(p) => <input {...p} type="email" autoComplete="email" inputMode="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
                 <Button type="submit" wide disabled={step === 'sending'}>{step === 'sending' ? 'Sending…' : 'Send me a link'}</Button>
               </form>
             </>
           )}
-      </div>
-    </main>
+    </Front>
   );
 }

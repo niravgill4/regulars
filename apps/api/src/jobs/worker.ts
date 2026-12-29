@@ -120,6 +120,7 @@ async function work(deps: AppDeps, job: JobRow) {
       details: {
         summary, weeks: FORECAST_WEEKS, confidence: out.confidence, data_state: out.data_state,
         limitations: out.limitations, regulars: out.regulars, assumption_values: out.assumption_values,
+        better_share: out.better_share, weekly_distribution: out.weekly_distribution,
       },
       created_at: now().toISOString(),
     }).onConflictDoNothing();

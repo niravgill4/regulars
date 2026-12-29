@@ -144,6 +144,10 @@ class SimOutput:
     active_before: np.ndarray       # (D, S) the same, for the last 4 weeks of history
     orders_by_location: np.ndarray  # (D, W, L)
     revenue_by_location: np.ndarray # (D, W, L)
+    # Sales again, in calendar weeks from first_monday. Unless the plan starts on a Monday, the
+    # last one is only part of a week.
+    monday_revenue: np.ndarray      # (D, W) cents
+    first_monday: date
     order_limit: np.ndarray         # (D, W) most orders the truck could serve
     revenue_only: bool = False      # no order counts in the history
     no_sales: bool = False          # no sales figures in the history
@@ -265,6 +269,8 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
     phi = np.where(np.isinf(params.dispersion), 1e9, params.dispersion)
 
     order_limit = np.zeros(shape)
+    first_monday = plan.start + timedelta(days=-plan.start.weekday() % 7)
+    monday_revenue = np.zeros(shape)
     for j, (day, slot, active) in enumerate(rows):
         week = (day - plan.start).days // 7
         loc = location_ids.index(slot.location_id)
@@ -282,6 +288,8 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
                            * (1 + order_value.noise * z_value))
         sales = np.round(served * value)
         revenue[:, week] += sales
+        if day >= first_monday:
+            monday_revenue[:, (day - first_monday).days // 7] += sales
         stops[:, week] += active
         orders[:, week] += served
         unmet[:, week] += demand - served
@@ -302,7 +310,8 @@ def simulate(history: History, params: ParamSet, plan: Plan, weeks: int = 12, se
         first = start + 7 * max(0, week + 1 - ACTIVE_WINDOW_WEEKS)
         active_after[:, week] = active_people(params, probability, day_of, first, start + 7 * (week + 1))
     return SimOutput(list(params.segments), list(location_ids), revenue, stops, orders, unmet, unmet_revenue,
-                     visits, active_after, active_before, orders_loc, revenue_loc, order_limit,
+                     visits, active_after, active_before, orders_loc, revenue_loc,
+                     monday_revenue, first_monday, order_limit,
                      order_value.revenue_only, not history.has_sales)
 
 

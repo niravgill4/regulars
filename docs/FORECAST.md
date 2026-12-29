@@ -12,7 +12,7 @@ JSON in on stdin, JSON out on stdout: `uv run python -m regulars_forecast`.
 
 | Request | Returns |
 |---|---|
-| `{"command":"calibrate","history":H,"as_of":"2026-12-28","seed":7,"draws":500}` | data state, calibration record, limitations, assumptions, parameter ranges, `parameter_draws` |
+| `{"command":"calibrate","history":H,"as_of":"2026-12-28","seed":7,"draws":500}` | data state, calibration record, limitations, assumptions, parameter ranges, `weekly_sales`, `parameter_draws` |
 | `{"command":"forecast","history":H,"calibration":<the above>,"weeks":12,"as_of":"2026-12-28"}` | P10/P50/P90 weekly sales, stops, orders, retention at 4 and 12 weeks, by group and location |
 | `{"command":"plan","history":H,"changes":[...],"as_of":"2026-12-28"}` | the weekly pattern, what Learning still needs, simple averages; with `changes`, the pattern afterwards. Fits nothing |
 | `plan` with `"card_visits":[{"stop_id","cards":[...]}]` and `"untyped_cards":[...]` | also `card_regulars` (below) |
@@ -71,6 +71,9 @@ on the `size_multiplier` prior (a person comes to about 1 stop in 5), not on the
 Customer-level data (Part 9, V2) is what would change that.
 
 **Price:** prices are flat in every history so far, so price sensitivity is the prior.
+
+## Figures for charts
+The calibrate result has `weekly_sales`: `past`, the backtest weeks with their unwidened ranges, and `next`, 64 weeks of the current schedule in calendar weeks (the API shows the 12 from today). The scenario result has `better_share` and `weekly_distribution`. Definitions are in `API.md`, "Chart figures".
 
 ## Backtest on the fixtures
 

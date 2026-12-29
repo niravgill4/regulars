@@ -13,9 +13,10 @@ const total = (stops: Stop[]): Totals => {
   };
 };
 
-/** This week so far against the same days of last week, so a Tuesday is not compared with a full week. */
-export function weekSummary(stops: Stop[], today: string) {
-  const monday = weekStart(today);
+/** This week so far against the same days of last week, so a Tuesday is not compared with a full week. Today counts once it is logged. */
+export function weekSummary(stops: Stop[], now: string) {
+  const monday = weekStart(now);
+  const today = stops.some((s) => s.date === now) ? now : addDays(now, -1);
   const between = (from: string, to: string) => total(stops.filter((s) => s.date >= from && s.date <= to));
   return { now: between(monday, today), before: between(addDays(monday, -7), addDays(today, -7)) };
 }

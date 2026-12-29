@@ -1,8 +1,8 @@
-// Every screen and state, at both phone widths and on a desktop, light and dark:
-// no accessibility violations, nothing wider than the screen, no small touch targets.
-import { expect, test } from '@playwright/test';
+// Every screen and state, at both phone widths and on a desktop:
+// no accessibility violations, nothing wider than the screen, no targets too small.
+import { expect, test } from './town';
 import { checkAt, SIZES } from './checks';
-import { fillStop, newEmail, setUp, signIn, synced } from './helpers';
+import { fillStop, logged, newEmail, setUp, signIn, synced } from './helpers';
 import { logHistory, whatIf } from './what-if-server';
 
 test.skip(({ isMobile }) => isMobile, 'sets its own sizes');
@@ -35,17 +35,17 @@ test('welcome and setup', async ({ page }) => {
   await check(page, 'setup-3');
 });
 
-test('home, stops, sheets, scenarios and settings', async ({ page }) => {
+test('map, sales, sheets, planner, analytics and settings', async ({ page }) => {
   await setUp(page, { location: 'Riverside Brewery and Taproom on the Green' });
-  await check(page, 'home-empty');
-  await page.goto('/stops');
+  await check(page, 'map-empty');
+  await page.goto('/sales');
   await expect(page.getByText('No stops yet.')).toBeVisible();
-  await check(page, 'stops-empty');
+  await check(page, 'sales-empty');
   for (const [back, sales, orders] of [[0, '1240', '86'], [1, '980.50', '71'], [7, '1105', '80'], [8, '1390', '97']] as const) {
-    await page.getByRole('button', { name: 'Log a stop' }).click();
+    await page.getByRole('button', { name: 'Log sales' }).click();
     await fillStop(page, { sales, orders, back });
   }
-  await page.getByRole('button', { name: 'Log a stop' }).click();
+  await page.getByRole('button', { name: 'Log sales' }).click();
   await expect(page.getByText('You already logged')).toBeVisible();
   await check(page, 'log-duplicate');
   const sheet = page.getByRole('dialog');
@@ -57,18 +57,21 @@ test('home, stops, sheets, scenarios and settings', async ({ page }) => {
   await check(page, 'log-unsaved');
   await sheet.getByRole('button', { name: 'Close without saving' }).click();
   await expect(page.getByText('Saved.')).toHaveCount(0, { timeout: 10_000 });
-  await check(page, 'stops');
-  await page.getByRole('button', { name: /\$1,240/ }).click();
+  await check(page, 'sales');
+  await logged(page, '$1,240').click();
   await check(page, 'edit-stop');
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   // Closing a sheet steps back in history. Faster than any tap, goto() would race with that.
   await expect.poll(() => page.evaluate(() => Boolean((window.history.state as { sheet?: boolean } | null)?.sheet))).toBe(false);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
-  await check(page, 'home');
-  await page.goto('/scenarios');
+  await expect(page.getByRole('heading', { name: 'This week so far' })).toBeVisible();
+  await check(page, 'map-learning');
+  await page.goto('/planner');
   await expect(page.getByText(/Log 16 more stops/)).toBeVisible();
-  await check(page, 'scenarios');
+  await check(page, 'planner-learning');
+  await page.goto('/analytics');
+  await expect(page.getByText(/Log 16 more stops/)).toBeVisible();
+  await check(page, 'analytics-learning');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible();
   await check(page, 'settings');
@@ -89,79 +92,77 @@ test('loading and unreachable', async ({ page }) => {
       tx.oncomplete = () => done();
     };
   }));
-  await page.goto('/stops');
+  await page.goto('/sales');
   await expect(page.getByRole('status', { name: 'Loading your stops' })).toBeVisible();
-  await check(page, 'stops-loading');
+  await check(page, 'sales-loading');
   await page.goto('/');
   await expect(page.getByRole('status', { name: 'Loading your week' })).toBeVisible();
-  await check(page, 'home-loading');
+  await check(page, 'map-loading');
   await expect.poll(() => release.length).toBeGreaterThan(0);
   release.forEach((fn) => fn());
   await expect(page.getByText('Can’t reach Regulars right now.')).toBeVisible();
-  await check(page, 'home-unreachable');
+  await check(page, 'map-unreachable');
 });
 
-test('what-ifs', async ({ page }) => {
+test('forecasts', async ({ page }) => {
   await setUp(page, { location: 'Riverside Brewery and Taproom on the Green' });
   await synced(page);
   await expect.poll(() => page.evaluate(async () => ((await (await fetch('/api/vendors')).json()) as { items: unknown[] }).items.length)).toBe(1);
   await logHistory(page);
   const server = await whatIf(page, { ends: 'going' });
-  await page.goto('/scenarios');
-  await expect(page.getByText('off by about 12%', { exact: false })).toBeVisible();
-  await check(page, 'scenarios-empty');
-  await page.goto('/');
+  await page.goto('/analytics');
   await expect(page.getByText('60 to 210')).toBeVisible();
-  await check(page, 'home-ready');
-  await page.goto('/scenarios/new');
-  await expect(page.getByRole('checkbox')).toHaveCount(6);
-  for (const box of await page.getByRole('checkbox').all()) await box.check();
-  await check(page, 'builder-1');
-  const next = page.getByRole('button', { name: 'Next', exact: true });
-  await next.click();
-  await page.getByRole('button', { name: 'Drop another stop' }).click();
-  await next.click();
-  await check(page, 'builder-2-errors');
-  await page.goto('/scenarios/new');
-  await page.getByRole('checkbox', { name: /Move a stop/ }).check();
-  await next.click();
-  await page.getByLabel('Which stop?').selectOption({ index: 2 });
-  await page.getByLabel('Move it to').selectOption({ label: 'Office Park' });
-  await check(page, 'builder-2');
-  await next.click();
-  await expect(page.getByRole('heading', { name: 'Check it and run' })).toBeVisible();
-  await check(page, 'builder-3');
-  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await page.getByText('See the figures').click();
+  await check(page, 'analytics');
+  await page.goto('/');
+  const list = page.getByRole('region', { name: 'This week' });
+  await expect(page.locator('.pin')).toHaveCount(2);
+  await check(page, 'map');
+  await list.getByRole('button', { name: /Office Park/ }).last().click();
+  await expect(page.getByRole('heading', { name: 'Every stop' })).toBeVisible();
+  await check(page, 'map-location');
+
+  await page.goto('/planner');
+  await expect(page.getByText('off by about 12%', { exact: false })).toBeVisible();
+  await check(page, 'planner');
+  await page.getByRole('button', { name: 'Add a stop' }).click();
+  await page.getByRole('button', { name: 'Add to the plan' }).click();
+  await check(page, 'planner-stop');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByLabel('Thursday, where to go').selectOption({ label: 'Office Park' });
+  await page.getByRole('radio', { name: 'Stay home' }).check();
+  server.refuse['/preview'] = { status: 400, code: 'invalid_request', message: 'Check the changes.', fields: { 'changes.0': 'There is no Thursday stop there any more.' } };
+  await page.getByRole('button', { name: 'Run forecast' }).click();
+  await expect(page.getByText('There is no Thursday stop there any more.').first()).toBeVisible();
+  await check(page, 'planner-errors');
+  server.refuse = {};
+  await page.getByRole('button', { name: 'Run forecast' }).click();
   await expect(page.getByText('Simulating 12 weeks', { exact: false })).toBeVisible();
-  await check(page, 'scenario-running');
+  await check(page, 'planner-running');
   server.ends = 'done';
-  await expect(page.getByRole('heading', { name: 'Weekly sales' })).toBeVisible({ timeout: 15_000 });
-  await page.getByText('What the model assumes').click();
+  await expect(page.getByRole('heading', { name: 'Change in weekly sales' })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('What it assumes').click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await check(page, 'results');
-  const id = new URL(page.url()).searchParams.get('id');
-  await page.goto('/scenarios');
-  await expect(page.getByRole('link', { name: /Office Park/ })).toBeVisible();
-  await check(page, 'scenarios-list');
+  await check(page, 'planner-results');
   // Large figures, and nothing that needs order counts or a second location.
   server.result = {
     delta: { revenue_cents: { p10: -1234500, p50: -98700, p90: 1100200 }, stops: { p10: 0, p50: 0, p90: 0 }, orders: null, regular_visits: null, retention: { '4': null, '12': null } },
-    by_location: [], regulars_estimate: null, stale: true, stale_message: 'Your last data is from 2026-11-20; results may be out of date.',
+    by_location: [], regulars_estimate: null, better_share: null, weekly_distribution: null, stale: true, stale_message: 'Your last data is from 2026-11-20; results may be out of date.',
   };
-  await page.goto(`/scenarios/view?id=${id}`);
+  await page.reload();
   await expect(page.getByText('results may be out of date', { exact: false })).toBeVisible();
-  await check(page, 'results-sparse');
+  await check(page, 'planner-results-sparse');
   server.refuse['/result'] = 'down';
   await page.reload();
   await expect(page.getByText('Couldn’t load the results.')).toBeVisible();
-  await check(page, 'results-unreachable');
+  await check(page, 'planner-results-unreachable');
   server.refuse = { '/schedule': 'down', '/scenarios': 'down', '/model': 'down' };
-  await page.goto('/scenarios/new');
+  await page.goto('/planner');
   await expect(page.getByText('Couldn’t load your schedule.')).toBeVisible();
-  await check(page, 'builder-unreachable');
-  await page.goto('/scenarios');
-  await expect(page.getByText('Couldn’t load your scenarios.')).toBeVisible();
+  await check(page, 'planner-unreachable');
+  await page.goto('/analytics');
   await expect(page.getByText('Forecasts need a connection')).toBeVisible();
-  await check(page, 'scenarios-unreachable');
+  await check(page, 'analytics-unreachable');
 });
 });

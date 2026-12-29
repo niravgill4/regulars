@@ -37,3 +37,6 @@ export const IMPORT_COLUMNS: Record<ImportField, string> = {
 export const IMPORT_SOURCES: Record<ImportFormat, string> = {
   square: 'Square export', toast: 'Toast export', clover: 'Clover export', sumup: 'SumUp export', stops: 'Your own log', generic: 'CSV file',
 };
+
+/** Stands under everything the model says (10.6 of the brief). Results carry the server's own copy. */
+export const DISCLAIMER = 'Regulars gives estimates based on your own records and a simplified model of customer behavior. Results are ranges, not promises, and can be wrong, especially for new locations or changes outside your past experience. This is not financial, legal, or business advice. Check changes against your own judgment, permits, and local rules before acting.';

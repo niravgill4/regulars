@@ -29,7 +29,7 @@ export async function openFile(file: Blob): Promise<Opened> {
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
-    return no('This phone couldn’t open the file. Save it to the phone first, then choose it again.');
+    return no('This device couldn’t open the file. Save it to the device first, then choose it again.');
   }
   if (starts(bytes, 0x50, 0x4b, 3, 4) || starts(bytes, 0xd0, 0xcf, 0x11, 0xe0)) return no('This is a spreadsheet or zip file. Open it, save the sheet as CSV, then choose that file.');
   if (starts(bytes, 0x25, 0x50, 0x44, 0x46)) return no('This is a PDF. Export your sales as a CSV file instead.');

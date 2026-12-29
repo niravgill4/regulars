@@ -1,45 +1,48 @@
-// The one source for Regulars' look. Values follow Part 7.2 of the build prompt.
-// Entries marked "added" are not in 7.2; README.md says why each one exists.
+// The one source for Regulars' look: the desktop redesign the owner approved on 2026-12-29.
+// It replaces the colors, type and shapes in Part 7.2 of the build prompt. README.md has the rules.
 export const colors = {
-  light: {
-    paper: '#F7F5F0',
-    ink: '#1A1A18',
-    'ink-2': '#6B6A64',
-    accent: '#C2412D',
-    'on-accent': '#F7F5F0', // added
-    loss: '#C2412D',
-    gain: '#2F7A4B',
-    range: '#D9D5CA',
-    line: 'rgb(26 26 24 / 0.08)',
-    wash: '#F4F1EA', // added
-  },
-  dark: {
-    paper: '#121212',
-    ink: '#EDEBE6',
-    'ink-2': '#9D9B94',
-    accent: '#C2412D',
-    'on-accent': '#F7F5F0', // added
-    loss: '#EC7A67', // added
-    gain: '#62B583', // added
-    range: '#3A3935',
-    line: 'rgb(237 235 230 / 0.08)',
-    wash: '#1D1D1C', // added
-  },
+  paper: '#FFFFFF',
+  ink: '#15191D',
+  'ink-2': '#4D555C',
+  'ink-3': '#626A71',
+  accent: '#D63F0A',
+  'accent-ink': '#B93407',
+  'accent-soft': '#F0A184',
+  tint: '#FDEEE7',
+  gain: '#0F6D47',
+  loss: '#A3123A',
+  range: '#DFE3E3',
+  line: '#E3E6E6',
+  'line-2': '#C8CDCF',
+  wash: '#F3F5F4',
+  note: '#FDF3DC',
+  'note-ink': '#5D4310',
+  rail: '#15191D',
+  'rail-on': '#2A3036',
+  'rail-ink': '#A9B1B7',
 } as const;
 
-export const radius = { card: '14px', input: '10px', pill: '999px' } as const;
-export const space = { unit: 8, pageMobile: 20, pageDesktop: 48 } as const;
-export const type = {
-  bodyPx: 17, bodyLineHeight: 1.5, labelPx: 13, headlineNumberPx: [40, 56],
-  weights: { regular: 400, bold: 700 },
+/** The street map. Kept apart because only the map uses these. */
+export const mapColors = {
+  ground: '#ECEEE9', road: '#FFFFFF', roadEdge: '#D9DCD8', motorway: '#FDFAF0', motorwayEdge: '#CFCDBF',
+  water: '#A5CDE0', park: '#CBDFBD', building: '#EFECE4', label: '#5C646B', labelWater: '#3F7389',
+  column: '#E4480F', columnSoft: '#F0A184', truck: '#FFFFFF', truckGlass: '#20262C',
 } as const;
-export const motion = { durationMs: 200, risePx: 8, easing: 'ease-out' } as const;
-export const stroke = 1.5;
 
-const vars = (set: Record<string, string>) => Object.entries(set).map(([k, v]) => `--${k}:${v};`).join('');
+/** The mark: an R whose bowl is a food truck's awning. */
+export const logo = {
+  stem: 'M9 8h13v48H9zM29.500 37H43l13 19H42z',
+  awning: 'M22 8h15.500C48 8 55 14 55 23v5a5.500 5.500 0 0 1-11 0a5.500 5.500 0 0 1-11 0a5.500 5.500 0 0 1-11 0z',
+  awningOnLight: '#E4480F', awningOnDark: '#FF5A1F',
+} as const;
+
+export const radius = { panel: '14px', card: '12px', input: '9px', pill: '999px' } as const;
+export const motion = { durationMs: 180, risePx: 6, easing: 'ease-out' } as const;
+export const stroke = 1.7;
+/** Below this the rail becomes a bar at the bottom and panels stack. globals.css uses the same number. */
+export const wideFrom = 820;
 
 /** The tokens as CSS variables. The web app puts this in its <head>. */
 export const cssVariables = () =>
-  `:root{color-scheme:light;${vars(colors.light)}${Object.entries(radius).map(([k, v]) => `--r-${k}:${v};`).join('')}` +
-  `--dur:${motion.durationMs}ms;--rise:${motion.risePx}px}` +
-  `@media (prefers-color-scheme:dark){:root{color-scheme:dark;${vars(colors.dark)}}}`;
+  `:root{color-scheme:light;${Object.entries(colors).map(([k, v]) => `--${k}:${v};`).join('')}` +
+  `${Object.entries(radius).map(([k, v]) => `--r-${k}:${v};`).join('')}--dur:${motion.durationMs}ms;--rise:${motion.risePx}px}`;
