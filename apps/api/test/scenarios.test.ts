@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { AppDeps } from '../src/app.ts';
-import { calibrationRecords, jobs, results, runLog, scenarios } from '../src/db/schema.ts';
+import { calibrationRecords, jobs, locations, results, runLog, scenarios, stops } from '../src/db/schema.ts';
+import { engineHistory } from '../src/engine/history.ts';
 import { EngineError, localEngine, type Engine } from '../src/engine/run.ts';
 import { loadFixtures, readFixture } from '../src/fixtures.ts';
 import { runNextJob } from '../src/jobs/worker.ts';
 import { describeChange } from '../src/lib/what-if.ts';
 import { unknownNumbers } from '../src/narrative/check.ts';
-import { NOW, setup } from './helpers.ts';
+import { NOW, seedVendor, setup } from './helpers.ts';
 
 // Starting the engine takes a second or two, and fitting longer.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -408,6 +409,41 @@ describe('the sentence for a move', () => {
     const text = describeChange({ type: 'move_stop', from_location: 'a', to_location: 'b', weekday: 'Mon', truck_id: 't1' },
       (id) => id.toUpperCase(), before);
     expect(text).toBe('Move Monday from A to B, 11:30 to 23:00');
+  });
+});
+
+describe('what the engine is told', () => {
+  it('is one moment of the records, even while a new place and its stop are being saved', async () => {
+    const t = await setup();
+    const { vendor, truck, location } = await seedVendor(t.call);
+    const [place] = await t.db.select().from(locations).where(eq(locations.id, location.id));
+    const save = () => t.db.transaction(async (tx) => {
+      const id = randomUUID();
+      await tx.insert(locations).values({ ...place!, id, name: 'New lot' });
+      await tx.insert(stops).values({
+        id: randomUUID(), vendor_id: vendor.id, truck_id: truck.id, location_id: id, date: '2026-12-21', utc_offset: '-06:00',
+        create_hash: 'x', created_at: NOW.toISOString(), updated_at: NOW.toISOString(),
+      });
+    });
+    // The save is started just before the second read, so it lands between the reads if it can.
+    let reads = 0;
+    let saving: Promise<unknown> | undefined;
+    const watched = <T extends object>(on: T): T => new Proxy(on, {
+      get(target, key) {
+        if (key === 'select' && ++reads === 2) saving = save();
+        if (key === 'transaction') {
+          return (work: (tx: object) => unknown, config?: unknown) =>
+            (target as any).transaction((tx: object) => work(watched(tx)), config);
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const history = await engineHistory(watched(t.db), vendor.id, '2026-12-29');
+    await saving;
+    expect(saving).toBeDefined();
+    const known = new Set(history.locations.map((l) => l.id));
+    expect(history.stops.filter((s) => !known.has(s.location_id))).toEqual([]);
   });
 });
 
