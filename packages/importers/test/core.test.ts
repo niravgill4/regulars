@@ -52,6 +52,11 @@ describe('reading a generic sales file', () => {
     expect(reading.sales.map((s) => [s.date, s.time])).toEqual([['2026-03-02', '19:15'], ['2026-03-02', '11:00']]);
   });
 
+  test('a timestamp ending in UTC or GMT is moved too', () => {
+    const reading = readExport(csv('Timestamp,Amount', '2026-03-03 01:15:00 UTC,9', '2026-03-02 12:00 gmt,1'), US);
+    expect(reading.sales.map((s) => [s.date, s.time])).toEqual([['2026-03-02', '19:15'], ['2026-03-02', '06:00']]);
+  });
+
   test('reports every row it cannot read, with its line number', () => {
     const file = csv('Date,Time,Amount', 'soon,11:00,5', '2026-02-30,11:00,5', '2026-03-02,25:00,5', '2026-03-02,11:00,five', '2026-03-02,11:00,', '', '2026-03-02,11:00,6');
     const reading = readExport(file, US);

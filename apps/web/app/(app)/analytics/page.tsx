@@ -13,7 +13,7 @@ import { Button, Skeleton } from '@/components/ui';
 import { addDays, todayIn } from '@/lib/dates';
 import { formatCount, formatMoney } from '@/lib/money';
 import { countFormat, moneyFormat, rangeText, shareFormat } from '@/lib/scenarios';
-import { averageOrder, ordersOf, percentChange, salesOf, served, weeksOf, workedDays } from '@/lib/stats';
+import { averageOrder, eightWeekPair, ordersOf, percentChange, salesOf, served, weeksOf, workedDays } from '@/lib/stats';
 import { DISCLAIMER, plural } from '@/lib/words';
 
 type Figure = 'sales' | 'orders' | 'order';
@@ -43,7 +43,7 @@ function Charts() {
   const days = useMemo(() => workedDays(stops), [stops]);
   const all = place === ALL, base = all ? ran : ran.filter((s) => s.location_id === place);
   const money = moneyFormat(vendor.currency), name = (id: string) => locations.find((l: Location) => l.id === id)?.name ?? 'Unknown location';
-  const from = weeks.at(-8)!, recent = base.filter((s) => s.date >= from), before = base.filter((s) => s.date >= addDays(from, -56) && s.date < from);
+  const { recent, before } = eightWeekPair(base, weeks.at(-8)!, ran.at(-1)!.date);
   const FIGURES = {
     sales: { label: 'Sales', of: salesOf as (s: Stop[]) => number | null, format: money },
     orders: { label: 'Orders', of: counted, format: countFormat() },

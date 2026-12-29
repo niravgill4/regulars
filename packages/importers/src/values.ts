@@ -65,8 +65,8 @@ export function splitDate(text: string): DateParts | null {
   let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s);
   if (m) {
     const rest = after(m[0].length);
-    const zoned = /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})$/i.test(rest);
-    const iso = zoned ? `${m[1]}-${two(Number(m[2]))}-${two(Number(m[3]))}T${rest.replace(/\s/g, '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2')}` : null;
+    const zoned = /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2})$/i.test(rest);
+    const iso = zoned ? `${m[1]}-${two(Number(m[2]))}-${two(Number(m[3]))}T${rest.replace(/\s/g, '').replace(/(UTC|GMT)$/i, 'Z').replace(/([+-]\d{2})(\d{2})$/, '$1:$2')}` : null;
     return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]), rest, ...(iso ? { instant: Date.parse(iso) } : {}) };
   }
   m = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/.exec(s);

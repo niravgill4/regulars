@@ -13,12 +13,21 @@ copyFileSync(join(from, 'maplibre-gl-worker.mjs'), join(to, 'maplibre-gl-worker.
 // On your own computer /api is passed on to the API process. On Vercel app/api serves it.
 const api = process.env.API_ORIGIN ?? 'http://127.0.0.1:4000';
 
+// No other site may frame the app or take over its forms. Scripts and styles are left as Next serves them.
+// The referrer stays the browser's usual one: OpenStreetMap's address search asks to be told which site is calling.
+const security = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+];
+
 export default {
   distDir: process.env.DIST_DIR ?? '.next',
   transpilePackages: ['@regulars/api', '@regulars/contracts', '@regulars/design', '@regulars/importers'],
   env: { BUILD_ID: String(Date.now()) },
   devIndicators: false,
   poweredByHeader: false,
+  headers: async () => [{ source: '/:path*', headers: security }],
   // Locally a passed-on request is cut short past 10 MB and given 30 seconds. A sales file can need more of both.
   // The size matches the API's own limit in apps/api/src/app.ts.
   experimental: { proxyClientMaxBodySize: '40mb', proxyTimeout: 180_000 },

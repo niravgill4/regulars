@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Stop } from '@regulars/contracts';
-import { averageOrder, axis, isWet, METRICS, percentChange, served, thisWeek, usualDays, weekdayOf, weeksOf } from '../lib/stats.ts';
+import { averageOrder, axis, eightWeekPair, isWet, METRICS, percentChange, served, thisWeek, usualDays, weekdayOf, weeksOf } from '../lib/stats.ts';
 import { addDays } from '../lib/dates.ts';
 
 const TODAY = '2026-12-27'; // a Sunday
@@ -49,4 +49,13 @@ test('axis steps are round and cover the highest value', () => {
     expect(top / step).toBeLessThanOrEqual(5);
   }
   expect(axis(5900)).toEqual({ top: 6000, step: 2000 });
+});
+
+test('steady sales read as no change while this week is still running', () => {
+  // A stop every Friday and Saturday for 16 weeks, logged up to this week's Friday.
+  const stops = Array.from({ length: 16 }, (_, w) => [stop(addDays('2026-12-25', -7 * w)), stop(addDays('2026-12-26', -7 * w))]).flat()
+    .filter((s) => s.date <= '2026-12-25');
+  const { recent, before } = eightWeekPair(stops, weeksOf(stops, TODAY).at(-8)!, '2026-12-25');
+  expect([recent.length, before.length]).toEqual([15, 15]);
+  expect(percentChange(METRICS.total.of(recent), METRICS.total.of(before))).toBe(0);
 });

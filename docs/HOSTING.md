@@ -27,13 +27,21 @@ The engine has no sign-in of its own. It has no public address: only `web` reach
 The build of `web` runs `npm run vercel-build` in `apps/web`, which brings the database up to date and then builds. Only production builds change the database. Preview builds have their own host name, so the API refuses them.
 
 ## What-if runs
-A run takes about 20 seconds the first time (fitting the model) and a second or two after that. It starts when the request has been answered and the function stays up for it, up to the free plan's 300 seconds. If it is cut off, the next look at the scenario picks it up again after a minute. Without `LLM_API_KEY` and `LLM_MODEL_NAME`, the summary comes from a template.
+A run fits the model first when there are new sales, then simulates in a second or two. Fitting took about 20 seconds for 150 logged stops and about a minute for 400 to 600 on one core of the build machine; Vercel's own speed is not measured. From 400 stops the model learns from the newest 400, so it doesn't keep growing with age. Three trucks or many places take longer: 1,500 stops over 8 places took about 2.5 minutes. A run starts when the request has been answered and the function stays up for it, up to the free plan's 300 seconds. If it is cut off, the next look at the scenario picks it up again after a minute. Without `LLM_API_KEY` and `LLM_MODEL_NAME`, the summary comes from a template.
 
 ## What protects it
 - Only `OWNER_EMAILS` get a sign-in link. Anyone else gets the same answer and nothing is stored or sent.
 - A web `APP_URL` without https, an owner list and an email key stops the API from starting, so sign-in links never reach the host's logs.
 - The API answers only on its own host name.
 - At most five links per address in 15 minutes. Someone who knows the owner's address could use those up.
+
+- Pages refuse to be framed by another site, and the content type and referrer are locked down (`apps/web/next.config.ts`).
+
+## After the first deployment
+- Run a what-if and time it. It has to finish inside 300 seconds.
+- Check that the `engine` service has no public address. Nothing in `vercel.json` routes to it.
+- Optional: add a rate limit rule in the project's Firewall for `POST /api/auth/link`. The app's own limit is per email address, so someone who knows the address can use up its links and the email allowance.
+- A sign-out ends that browser's session only. If a device is lost, delete the rows of the `sessions` table in Neon to sign out everywhere.
 
 ## Terms that limit use
 - Vercel's free plan is for "personal or non-commercial use" (https://vercel.com/legal/terms, section 4). Running a business on it needs the paid plan.

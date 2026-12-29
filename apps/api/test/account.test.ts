@@ -218,6 +218,17 @@ describe('export', () => {
   });
 });
 
+describe('export of years of card sales', () => {
+  it('does not fall over on a long list', async () => {
+    const t = await full();
+    await t.query(`insert into visits (id, vendor_id, stop_id, amount_cents, customer_key, timestamp)
+      select 'bulk-' || n, vendor_id, stop_id, 900, customer_key, timestamp from (select * from visits limit 1) v, generate_series(1, 140000) n`);
+    const { res, zip } = await download(t);
+    expect(res.status).toBe(200);
+    expect(rows(unzip(zip), 'card_visits.csv')).toHaveLength(140002);
+  }, 60_000);
+});
+
 describe('deleting everything', () => {
   it('does nothing without the confirmation', async () => {
     const t = await full();

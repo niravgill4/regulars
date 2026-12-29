@@ -61,6 +61,9 @@ Types: `packages/contracts/src/scenarios.ts`. All paths below start with `/api/v
 | POST `/scenarios/:id/run` | `{ "id" }` | 202 `Run` | Queue a simulation |
 | GET `/scenarios/:id/result` | | 200 `Result` | The latest result. 404 before the first run finishes |
 
+`ModelStatus.run` reports a failed fit only until the stops change. Then there is something new to try, so call refresh.
+One run works at a time for each business, so a second one waits as `queued`.
+
 ### Changes
 
 `changes` holds 1 to 40 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.

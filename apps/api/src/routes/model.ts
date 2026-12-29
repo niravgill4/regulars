@@ -2,14 +2,14 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { runRequest, type ModelStatus, type Run, type Schedule } from '@regulars/contracts';
-import { calibrationRecords, jobs } from '../db/schema.ts';
+import { jobs } from '../db/schema.ts';
 import { engineHistory, historyHash } from '../engine/history.ts';
 import { engineCards } from '../lib/cards.ts';
 import { parse } from '../lib/errors.ts';
 import { idConflict } from '../lib/records.ts';
 import { todayIn } from '../lib/time.ts';
 import { limitations, toCalibration, toRun } from '../lib/what-if.ts';
-import { findCalibration } from '../jobs/calibrate.ts';
+import { calibrationStatus } from '../jobs/calibrate.ts';
 import { wake } from '../jobs/worker.ts';
 import { askEngine } from './engine-call.ts';
 import { body, requireVendor, type AppDeps } from './context.ts';
@@ -23,7 +23,7 @@ export function modelRoutes(deps: AppDeps) {
     const history = await engineHistory(db, vendor.id, today);
     const cards = withCards ? await engineCards(db, vendor.id, history.stops.at(-1)?.date ?? today) : undefined;
     const plan = await askEngine(deps, { command: 'plan', history, as_of: today, ...cards });
-    return { history, plan, current: await findCalibration(deps, vendor.id, historyHash(history)) };
+    return { history, plan, current: await calibrationStatus(deps, vendor.id, historyHash(history)) };
   }
 
   /** The stored figures, with the 12 coming weeks counted from today. */
@@ -36,14 +36,15 @@ export function modelRoutes(deps: AppDeps) {
   return new Hono()
     .get('/model', async (c) => {
       const vendor = await requireVendor(db, c);
-      const { plan, current } = await status(vendor, { withCards: true });
-      const record = current ?? (await db.select().from(calibrationRecords)
-        .where(eq(calibrationRecords.vendor_id, vendor.id)).orderBy(desc(calibrationRecords.seq)).limit(1))[0];
+      const { history, plan, current } = await status(vendor, { withCards: true });
+      const record = current ?? await calibrationStatus(deps, vendor.id);
       const output = record?.engine_output as any;
       const fitted = !plan.learning && output && output.data_state !== 'learning' ? output : null;
       const [job] = await db.select().from(jobs).where(and(eq(jobs.vendor_id, vendor.id), eq(jobs.kind, 'calibration')))
         .orderBy(desc(jobs.seq)).limit(1);
       if (job?.status === 'queued' || job?.status === 'running') wake(deps);
+      // A failure says nothing about stops logged since, so it is dropped and the app asks for a new fit.
+      const outdated = job?.status === 'failed' && (job.input as { history_hash?: string } | null)?.history_hash !== historyHash(history);
       const { by_location: _, ...averages } = plan.simple_averages;
       const out: ModelStatus = {
         data_state: plan.learning ? 'learning' : (fitted?.data_state ?? null),
@@ -59,14 +60,14 @@ export function modelRoutes(deps: AppDeps) {
         limitations: fitted ? limitations(fitted.limitations) : [],
         assumptions: fitted?.assumptions ?? [],
         simple_averages: averages,
-        run: job && job.status !== 'done' ? toRun(job) : null,
+        run: job && job.status !== 'done' && !outdated ? toRun(job) : null,
       };
       return c.json(out);
     })
     .post('/model/refresh', async (c) => {
       const vendor = await requireVendor(db, c);
       const { id } = parse(runRequest, await body(c));
-      const { plan, current } = await status(vendor);
+      const { history, plan, current } = await status(vendor);
       const found = await db.transaction(async (tx) => {
         // Requests for one vendor take turns, so only one calibration is queued.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`model:${vendor.id}`}))`);
@@ -82,6 +83,7 @@ export function modelRoutes(deps: AppDeps) {
         if (active) return active;
         const [added] = await tx.insert(jobs).values({
           id, vendor_id: vendor.id, kind: 'calibration', status: 'queued', created_at: now().toISOString(),
+          input: { history_hash: historyHash(history) },
         }).returning();
         return added!;
       });

@@ -189,3 +189,9 @@ test('forecasts', async ({ page }) => {
   await check(page, 'analytics-unreachable');
 });
 });
+
+test('pages say no other site may frame them', async ({ request }) => {
+  const headers = (await request.get('/welcome')).headers();
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['x-content-type-options']).toBe('nosniff');
+});

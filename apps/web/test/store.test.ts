@@ -206,3 +206,51 @@ test('nothing is sent while a different owner is signed in', async () => {
   await store.sync();
   expect(await onServer()).toHaveLength(1);
 });
+
+/** Holds the reply to the next request of one kind until released. */
+function held(method: string, part: string) {
+  let release!: () => void, reached!: () => void;
+  const gate = new Promise<void>((r) => { release = r; }), waiting = new Promise<void>((r) => { reached = r; });
+  let once = true;
+  const slow = async <T>(m: string, path: string, body?: unknown): Promise<Reply<T>> => {
+    const reply = await send<T>(m, path, body);
+    if (once && m === method && path.includes(part)) { once = false; reached(); await gate; }
+    return reply;
+  };
+  return { slow, waiting, release };
+}
+
+test('a download still arriving when the device is cleared does not put the records back', async () => {
+  const place = await setUp();
+  await log(place, '2026-12-22');
+  await store.sync();
+  const { slow, waiting, release } = held('GET', '/stops');
+  const weak = new Store(local, slow as never, session);
+  await weak.reload();
+  const pull = weak.sync({ pull: true });
+  await waiting;
+  await weak.clear();
+  release();
+  await pull;
+  expect(await local.load()).toMatchObject({ meta: { vendorId: null, ownerId: null }, changes: [], snapshot: { vendor: null, stops: [] } });
+  expect(weak.state.stops).toEqual([]);
+});
+
+test('a save still on its way when the device is cleared leaves nothing behind', async () => {
+  const place = await setUp();
+  await store.sync();
+  for (const refuse of [false, true]) {
+    await local.setMeta({ vendorId: VENDOR });
+    const { slow, waiting, release } = held('POST', '/stops');
+    const weak = new Store(local, slow as never, session);
+    await weak.reload();
+    // The second is turned down by the server, which the phone would otherwise note on the change.
+    await weak.createStop({ truck_id: TRUCK, location_id: place, date: refuse ? '2026-12-23' : '2026-12-24', gross_sales_cents: refuse ? -1 : 50000, transactions_count: 40 });
+    const push = weak.sync();
+    await waiting;
+    await weak.clear();
+    release();
+    await push;
+    expect(await local.load()).toMatchObject({ changes: [], snapshot: { vendor: null, stops: [] } });
+  }
+});

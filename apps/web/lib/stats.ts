@@ -64,6 +64,13 @@ export function thisWeek(stops: Stop[], today: string): WeekDay[] {
   }).filter((d) => d.stops.length > 0 || d.state === 'today' || usual.includes(d.weekday));
 }
 
+/** The stops since `from`, and those on the same days 8 weeks earlier. `latest` is the newest log, so a week that
+ * is still running is set against the same part of a week, not against a whole one. */
+export const eightWeekPair = <S extends Stop>(stops: S[], from: string, latest: string) => ({
+  recent: stops.filter((s) => s.date >= from),
+  before: stops.filter((s) => s.date >= addDays(from, -56) && s.date <= addDays(latest, -56)),
+});
+
 /** The change from one figure to another, in whole percent. Null when there is nothing to compare with. */
 export const percentChange = (now: number | null, before: number | null) => (now === null || !before ? null : Math.round((now / before - 1) * 100));
 

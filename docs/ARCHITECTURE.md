@@ -4,13 +4,13 @@
                               |-> job worker -> forecast engine (Python, packages/forecast, JSON in and out)
                               |             `-> language model, for summaries only (optional)
                               |-> Open-Meteo (weather)
-    MiroFish (vendor/mirofish): separate service, personas and summaries only, never numbers. Not wired in.
+    MiroFish (vendor/mirofish): not wired in. Nothing runs or calls it.
 
 ## Layout
 - `apps/api` product API and database migrations
-- `apps/web` PWA (Phase 2)
+- `apps/web` PWA
 - `packages/contracts` shared request and response types
-- `packages/forecast`, `packages/importers`, `packages/design` (later phases)
+- `packages/forecast` the model (Python), `packages/importers` sales files, `packages/design` colors, type and their rules
 - `fixtures` synthetic vendors, `python3 fixtures/generate.py --check` verifies them
 
 ## Running MiroFish

@@ -43,6 +43,11 @@ const caveats = (d: Details) => [
   { part: 'share of simulations doing better', text: d.better_share },
 ].filter((line) => line.text !== undefined && line.text !== null);
 
+/** push(...rows) fails past about 120,000 rows, which a few years of card sales reach. */
+function add<T>(list: T[], rows: T[]) {
+  for (const row of rows) list.push(row);
+}
+
 /** Reads inside one transaction, so the files agree with each other. */
 export async function exportFiles(db: Db, ownerId: string): Promise<File[]> {
   return db.transaction(async (tx) => {
@@ -50,16 +55,22 @@ export async function exportFiles(db: Db, ownerId: string): Promise<File[]> {
     const businesses = await tx.select().from(vendors).where(eq(vendors.owner_id, ownerId)).orderBy(asc(vendors.name), asc(vendors.id));
     const business = new Map(businesses.map((v) => [v.id, v.name]));
 
-    const fleet = [], places = [], logged = [], cards = [], cohorts = [], records = [], plans = [], outcomes = [];
+    const fleet: (typeof trucks.$inferSelect)[] = [], places: (typeof locations.$inferSelect)[] = [];
+    const logged: (typeof stops.$inferSelect)[] = [], cards: (typeof visits.$inferSelect)[] = [];
+    const cohorts: (typeof regulars.$inferSelect)[] = [], plans: (typeof scenarios.$inferSelect)[] = [];
+    const records: Omit<typeof calibrationRecords.$inferSelect, 'history' | 'engine_output'>[] = [];
+    const outcomes: { result: typeof results.$inferSelect; plan: string; vendor_id: string }[] = [];
     for (const { id } of businesses) {
-      fleet.push(...await tx.select().from(trucks).where(eq(trucks.vendor_id, id)).orderBy(asc(trucks.name), asc(trucks.id)));
-      places.push(...await tx.select().from(locations).where(eq(locations.vendor_id, id)).orderBy(asc(locations.name), asc(locations.id)));
-      logged.push(...await tx.select().from(stops).where(eq(stops.vendor_id, id)).orderBy(asc(stops.date), asc(stops.start_time), asc(stops.id)));
-      cards.push(...await tx.select().from(visits).where(eq(visits.vendor_id, id)).orderBy(asc(visits.timestamp), asc(visits.id)));
-      cohorts.push(...await tx.select().from(regulars).where(eq(regulars.vendor_id, id)));
-      records.push(...await tx.select().from(calibrationRecords).where(eq(calibrationRecords.vendor_id, id)).orderBy(asc(calibrationRecords.seq)));
-      plans.push(...await tx.select().from(scenarios).where(eq(scenarios.vendor_id, id)).orderBy(asc(scenarios.seq)));
-      outcomes.push(...await tx.select({ result: results, plan: scenarios.name, vendor_id: scenarios.vendor_id })
+      add(fleet, await tx.select().from(trucks).where(eq(trucks.vendor_id, id)).orderBy(asc(trucks.name), asc(trucks.id)));
+      add(places, await tx.select().from(locations).where(eq(locations.vendor_id, id)).orderBy(asc(locations.name), asc(locations.id)));
+      add(logged, await tx.select().from(stops).where(eq(stops.vendor_id, id)).orderBy(asc(stops.date), asc(stops.start_time), asc(stops.id)));
+      add(cards, await tx.select().from(visits).where(eq(visits.vendor_id, id)).orderBy(asc(visits.timestamp), asc(visits.id)));
+      add(cohorts, await tx.select().from(regulars).where(eq(regulars.vendor_id, id)));
+      // Without the history and the model's working figures, which are large and not exported.
+      const { history: _, engine_output: __, ...accuracy } = getTableColumns(calibrationRecords);
+      add(records, await tx.select(accuracy).from(calibrationRecords).where(eq(calibrationRecords.vendor_id, id)).orderBy(asc(calibrationRecords.seq)));
+      add(plans, await tx.select().from(scenarios).where(eq(scenarios.vendor_id, id)).orderBy(asc(scenarios.seq)));
+      add(outcomes, await tx.select({ result: results, plan: scenarios.name, vendor_id: scenarios.vendor_id })
         .from(results).innerJoin(scenarios, eq(scenarios.id, results.scenario_id))
         .where(eq(scenarios.vendor_id, id)).orderBy(asc(scenarios.seq), asc(results.created_at)));
     }

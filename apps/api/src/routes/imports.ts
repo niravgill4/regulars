@@ -1,6 +1,6 @@
 // Reading a sales export or the owner's own log into stops. Preview and commit plan the same way,
 // so what the owner was shown is what gets stored.
-import { createHash, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { importRequest, type ImportPreview, type ImportProblem } from '@regulars/contracts';
@@ -29,9 +29,12 @@ const ROWS_AT_ONCE = 500;
 const chunks = <T>(rows: T[]) =>
   Array.from({ length: Math.ceil(rows.length / ROWS_AT_ONCE) }, (_, i) => rows.slice(i * ROWS_AT_ONCE, (i + 1) * ROWS_AT_ONCE));
 
-/** The same parts always give the same id, so a file sent again finds what it made. */
-function idFrom(...parts: string[]): string {
-  const h = createHash('sha256').update(parts.join('\n')).digest('hex');
+/**
+ * The same parts always give the same id, so a file sent again finds what it made. The parts can hold card
+ * digits, which are few enough to try one by one, so the id is made with the secret that scrambles card codes.
+ */
+function idFrom(secret: string, ...parts: string[]): string {
+  const h = createHmac('sha256', secret).update(parts.join('\n')).digest('hex');
   const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -111,7 +114,7 @@ export function importRoutes(deps: AppDeps) {
       for (const sale of group.card_sales) {
         const time = sale.time ?? '12:00';
         cardRows.push({
-          id: idFrom(stopId, sale.ref), vendor_id: vendor.id, stop_id: stopId, amount_cents: sale.cents,
+          id: idFrom(deps.cardKey, stopId, sale.ref), vendor_id: vendor.id, stop_id: stopId, amount_cents: sale.cents,
           // Scrambled per vendor, so the same card cannot be followed from one business to another.
           // A code made from the digits alone is marked: more different cards share it.
           customer_key: (sale.card.startsWith(':') ? UNTYPED_CARD : '')
@@ -129,7 +132,7 @@ export function importRoutes(deps: AppDeps) {
       if (group.date > today) { refuse('The date is in the future.'); continue; }
       const { start_time, end_time } = hours(group, where.get(group.location_id)!);
       // Two trucks can have identical rows in their own logs. Sales rows carry their own ids.
-      const id = idFrom(vendor.id, reading.kind === 'stops' ? truckId : '', group.fingerprint);
+      const id = idFrom(deps.cardKey, vendor.id, reading.kind === 'stops' ? truckId : '', group.fingerprint);
       const slot = `${group.location_id} ${group.date}`;
       const exact = `${slot} ${start_time}`;
       const show = (status: Status) => items.push({

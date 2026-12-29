@@ -2,7 +2,7 @@
 
 Test a change to a food truck's route, hours or prices on a model of its own regulars before making it.
 
-Built so far: Phase 0 (setup), Phase 1 (data model, API, synthetic vendors), sign-in by email link, Phase 2 (design system, setup and logging screens that work offline), the forecast engine (Phases 3 and 4) and the what-if API (Phase 5). The what-if screens are not built yet.
+Built: sign-in by email link, setup and logging that work offline, sales imports from till exports, the forecast engine, what-if plans and comparing them, analytics, and export and deletion of your data. It is not online yet; `docs/HOSTING.md` says what that takes.
 
 ## Run it
 Needs Node 22 or newer, and [uv](https://docs.astral.sh/uv/) for the forecast engine (it fetches Python itself).
