@@ -22,4 +22,5 @@ Choices beyond the build prompt:
 ## Notes for the engine phases
 - There is no price history table, so price sensitivity cannot be learned from the data yet. Fixtures hold prices flat.
 - Daily order totals alone may not separate group size from visit chance. Expect the "recover known parameters" test (10.4) to hold for predictions and some parameters, not all of them. Set tolerances with that in mind.
-- The calibration table has nowhere to store the fitted parameter draws. Phase 4 adds that migration.
+- `calibration_records.engine_output` holds what the engine returned, including the fitted parameter draws.
+- What daily totals can and cannot identify is in `FORECAST.md`.

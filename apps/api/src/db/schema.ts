@@ -157,6 +157,8 @@ export const calibrationRecords = sqliteTable('calibration_records', {
   data_stops_used: integer('data_stops_used').notNull(),
   data_locations_used: integer('data_locations_used').notNull(),
   status: text('status', { enum: CALIBRATION_STATUSES }).notNull(),
+  /** Everything the forecast engine returned, including the fitted parameter draws. */
+  engine_output: json('engine_output'),
 }, (t) => [index('calibration_vendor').on(t.vendor_id, t.run_at)]);
 
 export const scenarios = sqliteTable('scenarios', {

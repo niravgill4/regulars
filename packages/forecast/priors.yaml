@@ -1,0 +1,75 @@
+# Priors for the fitted model (build prompt 5.5). Weakly informative on purpose.
+#
+# Each entry is a normal prior on a transformed scale:
+#   log:      value = exp(z);                    "median" and "sd" (sd is on the log scale)
+#   logit:    value = lo + (hi - lo) * sigmoid(z); "median" and "sd" (sd is on the logit scale)
+#   identity: value = z;                         "median" and "sd"
+# "bounds" are hard limits.
+#
+# Daily totals cannot pin down group size, so size_multiplier below is what really
+# sets the "how many regulars" estimate. See docs/FORECAST.md.
+
+parameters:
+  size_multiplier:   # group size / typical orders per stop. 5 means a person comes to about 1 stop in 5.
+    {transform: log, median: 5.0, sd: 0.6, bounds: [1.5, 40.0]}
+  b0:                # base utility
+    {transform: identity, median: -3.0, sd: 1.0, bounds: [-8.0, 1.0]}
+  location_effect:   # a * location_affinity for one location
+    {transform: log, median: 0.7, sd: 0.9, bounds: [0.001, 6.0]}
+  time_effect:       # t * schedule_affinity for one weekday and daypart
+    {transform: log, median: 0.5, sd: 0.9, bounds: [0.001, 6.0]}
+  price_sensitivity: # p, per 100% price change
+    {transform: logit, median: 0.6, sd: 1.0, bounds: [0.0, 3.0]}
+  rain_sensitivity:  # w, per mm over the threshold
+    {transform: log, median: 0.08, sd: 1.0, bounds: [0.001, 1.0]}
+  rain_threshold_mm:
+    {transform: logit, median: 1.5, sd: 0.8, bounds: [0.0, 6.0]}
+  event_effect:      # e, any flagged day
+    {transform: identity, median: 0.2, sd: 0.5, bounds: [-2.0, 2.0]}
+  loyalty:
+    {transform: logit, median: 0.3, sd: 1.2, bounds: [0.0, 1.0]}
+  habit_half_life_days:
+    {transform: log, median: 30.0, sd: 0.5, bounds: [5.0, 120.0]}
+
+observation:
+  dispersion:        # negative binomial shape for daily order counts; larger = less noise
+    {transform: log, median: 30.0, sd: 1.0, bounds: [1.0, 1000.0]}
+
+# Used only when a split into groups is tried. Each entry overrides "parameters" above.
+# "weekdays" and "location_types" say where a group can show up at all (build prompt 5.2).
+segments:
+  all_regulars: {}
+  loyal_local:
+    loyalty: {median: 0.5}
+  occasional:
+    loyalty: {median: 0.1}
+    rain_sensitivity: {median: 0.12}
+    price_sensitivity: {median: 1.0}
+    habit_half_life_days: {median: 18.0}
+  route_follower:
+    loyalty: {median: 0.15}
+    location_effect: {sd: 0.3}
+  office_worker:
+    weekdays: [Mon, Tue, Wed, Thu, Fri]
+    location_types: [office]
+    loyalty: {median: 0.5}
+    rain_sensitivity: {median: 0.2}
+  event_goer:
+    location_types: [brewery, event]
+    event_effect: {median: 0.6}
+
+identification:
+  # A split is shown only if the data can pin every group's share of visits to
+  # within this standard error (0.10 = ten percentage points).
+  max_share_standard_error: 0.10
+
+sales:
+  default_order_value_cents: 1200   # only when no stop has an order count
+  location_shrinkage_stops: 5
+  weekday_min_stops: 4
+
+cancellations:
+  heavy_rain_mm: 10.0
+  weather_prior: [1.0, 2.0]         # Beta prior for cancelling on a heavy-rain day
+  location_shrinkage_stops: 10
+  base_prior: [0.5, 10.0]           # Beta prior for any other cancellation

@@ -8,6 +8,8 @@
 | 1 | `fixtures/generate.py` and the fixture data | Claude Haiku 5.5, checked by Sonnet 5.6 |
 | 2 | Design tokens, web app, offline queue, welcome, setup, home, log and stops screens, browser tests | Claude Opus 5.6, medium effort |
 | Sign-in | Email links, sessions, per-owner access, tests, docs | Claude Sonnet 5.6, high effort |
+| 3, 4 | Forecast engine, calibration, backtest, tests, calibration storage | Claude Sonnet 5.6, high effort |
+| 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
 
 ## Phase 0 and 1, finished 2026-12-29
 - 38 tests pass and the type check is clean (Linux, Node 22). `generate.py --check` passes on Python 3.11, 3.12 and 3.13.
@@ -31,3 +33,18 @@
   - "Drop a pin" is "Use where I am now". A map to drag a pin on needs a map tile provider.
   - Scenarios shows only the learning state. Settings has locations and sign out. Phases 5 and 7 finish them.
 - Left for later: event flags and notes have no field in the log form (7.4 does not list them), but the model uses event flags. Weather amounts of rain cannot be typed in.
+
+## Phase 3 and 4, finished 2026-12-29
+- Engine: 83 tests pass and 1 is an expected failure (exact segment parameters, see `FORECAST.md`). App: 38 tests pass, type check clean.
+- Skills: `test-first-implementation` used.
+- A review found 10 defects, mostly in history shapes the fixtures lack. All fixed, each with a test.
+- A 12-week forecast of 500 draws takes well under a second. Calibrating one vendor takes about 20 seconds.
+- Not checked: any real vendor data, interval coverage across many synthetic histories, two trucks.
+
+Backtest, seed 7, last 8 weeks held out:
+
+| Fixture | State | Revenue error | Weeks inside range | Error for stops that ran |
+|---|---|---|---|---|
+| office-lunch | basic | 56% | 5 of 8 | 7% |
+| brewery-event | ready | 13% | 7 of 8 | 4% |
+| route-rotating | learning (2 weeks and 6 stops short) | none | none | none |
