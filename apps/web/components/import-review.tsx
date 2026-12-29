@@ -131,7 +131,7 @@ export function ImportReview({ preview, file, busy, blocked, offline, trucks, ti
                 <span className="font-bold">Keep {cards.new_visits ? n(cards.new_visits, 'card visit') : 'card visits'} too (optional)</span>
               </label>
               <div id="cards-about" className="space-y-2 text-ink-2">
-                <p>For counting repeat visits later. Nothing uses them yet.</p>
+                <p>Used to work out how many regulars you have and how often they come back.</p>
                 <p>For each card sale we keep the date and time, the amount, and a scrambled code made from the card type and last 4 digits. We don’t keep names, phones, emails or card numbers.</p>
                 <p>It’s rough: two people can share a code. You can delete these any time in Settings.</p>
                 {cards.new_visits < cards.visits && <p>{cards.new_visits ? `${n(cards.visits - cards.new_visits, 'other')} from this file ${cards.visits - cards.new_visits === 1 ? 'is' : 'are'} already kept.` : 'All the card visits in this file are already kept.'}</p>}

@@ -101,3 +101,14 @@ Backtest, seed 7, last 8 weeks held out:
 - Not checked: Vercel itself (including how it builds the two services), Neon, Resend, a real language model.
 - One import screen test failed once in a full browser run and passed when run again.
 - No independent code review yet.
+
+## Regulars from card visits, 2026-12-29
+| Part | Model |
+|---|---|
+| Card estimate in the engine, API field, tests, docs | Claude Sonnet 5.6, high effort |
+| The import screen's sentence about what card visits are for | Claude Haiku 5.5 |
+
+- `test-first-implementation` used.
+- Checked on made-up towns only. No real card export and no real owner data.
+- No screen shows the new figures yet: they wait for the redesign (`API.md`, "Regulars from card codes").
+

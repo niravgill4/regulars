@@ -50,6 +50,7 @@ class Priors:
     identification: dict
     sales: dict
     cancellations: dict
+    cards: dict
 
     def for_segment(self, segment: str) -> dict[str, Prior]:
         overrides = self.segments.get(segment, {})
@@ -69,4 +70,4 @@ def load_priors(path: Path = PRIORS_PATH) -> Priors:
         parameters={name: _prior(value) for name, value in raw["parameters"].items()},
         dispersion=_prior(raw["observation"]["dispersion"]),
         segments=raw["segments"], identification=raw["identification"],
-        sales=raw["sales"], cancellations=raw["cancellations"])
+        sales=raw["sales"], cancellations=raw["cancellations"], cards=raw["cards"])
