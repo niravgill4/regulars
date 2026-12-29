@@ -204,6 +204,11 @@ describe('the owner’s own log', () => {
     ]);
   });
 
+  test('a day with no location shows what was logged', () => {
+    const reading = readExport(csv('date,gross_sales,orders', '2026-03-02,54,4', '2026-03-02,6,1'), US);
+    expect(groupStops(reading, two).days).toMatchObject([{ date: '2026-03-02', sales_cents: 6000, orders: 5 }]);
+  });
+
   test('a column ending in _cents holds cents', () => {
     const reading = readExport(csv('date,location_id,gross_sales_cents,transactions_count', `2026-03-02,${lot.id},54300,41`), US);
     const { groups } = groupStops(reading, two);

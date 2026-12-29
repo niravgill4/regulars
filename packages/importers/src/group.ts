@@ -166,6 +166,12 @@ export function groupStops(reading: Reading, assignment: Assignment): Grouped {
   } else {
     for (const { raw, tag, row, ...stop } of reading.stops) {
       const location_id = locate(stop.date, tag);
+      // So the owner can tell the days apart when the log does not say where they were.
+      const day = days.get(stop.date);
+      if (day && (tag === null || own(assignment.places, tag) === 'by_day')) {
+        day.sales_cents += stop.gross_sales_cents ?? 0;
+        day.orders += stop.transactions_count ?? 0;
+      }
       if (location_id === null) continue;
       groups.push({ ...stop, location_id, first_time: null, last_time: null, card_sales: [], fingerprint: raw, row });
     }
