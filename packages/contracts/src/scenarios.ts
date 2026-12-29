@@ -169,6 +169,12 @@ export type CardRegulars =
     assumptions: string[];
   };
 
+/**
+ * One week's sales over every simulated draw and week, the same draws as `weekly.revenue_cents`.
+ * Bin i runs from start_cents + i * bin_cents up to the next one. Each array sums to 1.
+ */
+export type WeeklyDistribution = { bin_cents: number; start_cents: number; baseline: number[]; scenario: number[] };
+
 export type Narrative = { text: string; source: 'llm' | 'template' };
 
 export type Result = {
@@ -193,6 +199,13 @@ export type Result = {
     regular_visits: Range | null;
     retention: Retention;
   };
+  /**
+   * Share (0 to 1) of paired simulations where average weekly sales with the change beat today's
+   * schedule. Ties count half. Null without sales figures, and on results made before it was added.
+   */
+  better_share: number | null;
+  /** Null when `better_share` is. */
+  weekly_distribution: WeeklyDistribution | null;
   /** Empty with a single location. */
   by_location: LocationEffect[];
   regulars_estimate: RegularsEstimate | null;
@@ -201,6 +214,18 @@ export type Result = {
   assumptions: string[];
   narrative: Narrative;
   disclaimer: string;
+};
+
+/** What the model expected one week to take. `week` is its Monday, YYYY-MM-DD. */
+export type WeekRange = Range & { week: string };
+export type WeeklySales = {
+  /**
+   * The backtest weeks behind mape_revenue and coverage_p10_p90, with what happened. Each is the
+   * 7 days around that Monday, ending on the weekday of the last stop fitted.
+   */
+  past: (WeekRange & { actual_cents: number })[];
+  /** The coming 12 weeks if the current schedule carries on. */
+  next: WeekRange[];
 };
 
 /** What the model currently knows, for the home screen and the Scenarios list. */
@@ -214,6 +239,8 @@ export type ModelStatus = {
   calibration: CalibrationSummary | null;
   regulars_estimate: RegularsEstimate | null;
   came_last_4_weeks: Range | null;
+  /** Null without a calibration or sales figures, and until a calibration made before this was added is redone. */
+  weekly_sales: WeeklySales | null;
   /** Null when no card visits are kept. Measured, so prefer it over regulars_estimate when `ok`. */
   card_regulars: CardRegulars | null;
   limitations: Limitation[];

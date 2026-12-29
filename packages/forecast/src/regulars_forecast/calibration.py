@@ -1,7 +1,7 @@
 """Calibration record, data states and the baseline forecast (build prompt 6)."""
 import math
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 
@@ -13,13 +13,16 @@ from .identify import share_standard_errors
 from .model import SLOT_KEYS
 from .params import ParamSet, Timeline, visit_probabilities
 from .priors import load_priors
-from .simulation import ACTIVE_WINDOW_WEEKS, Plan, active_people, simulate, summarize
+from .simulation import ACTIVE_WINDOW_WEEKS, Plan, active_people, simulate, summarize, widen
 
 MIN_WEEKS, MIN_STOPS = 8, 20
 READY_WEEKS, READY_STOPS, READY_LOCATIONS, READY_MAPE = 12, 30, 3, 0.25
 STALE_AFTER_DAYS = 28
 MIN_TRAINING_STOPS = 10
 MODEL_VERSION = 1
+# Coming weeks kept with the calibration. More than the 12 shown, so there are still 12 ahead
+# of today when a calibration is a while old.
+NEXT_WEEKS = 64
 
 
 def data_state(weeks: int, stops: int, locations: int, mape_revenue: float | None) -> str:
@@ -49,6 +52,7 @@ class Calibration:
     diagnostics: dict = field(default_factory=dict)
     range_widening: float = 1.0
     model_version: int = MODEL_VERSION
+    weekly_sales: dict | None = None  # past: the backtest weeks. next: the current schedule carried on
     params: ParamSet | None = None
 
     def to_dict(self) -> dict:
@@ -109,6 +113,26 @@ def _choose_groups(history: History) -> dict:
             "candidates": names, "share_standard_errors": [round(e, 3) for e in errors], "limit": limit}
 
 
+def _past_weeks(draws: np.ndarray, actual: np.ndarray, usable: np.ndarray, start: date) -> list:
+    """The holdout weeks that were scored, from the same draws as coverage_p10_p90. Not widened."""
+    low, mid, high = np.percentile(draws, [10, 50, 90], axis=0)
+    # Each week is 7 days from start and holds one Monday, which names it. Sales are whole cents,
+    # so rounding the ends inward leaves every week as much inside or outside as it was scored.
+    monday = start + timedelta(days=-start.weekday() % 7)
+    return [{"week": (monday + timedelta(weeks=int(i))).isoformat(), "actual_cents": int(actual[i]),
+             "p10": math.ceil(low[i] - 1e-9), "p50": round(float(mid[i])), "p90": math.floor(high[i] + 1e-9)}
+            for i in np.flatnonzero(usable)]
+
+
+def _next_weeks(history: History, params: ParamSet, as_of: date, seed: int, widening: float) -> list:
+    """The current schedule carried forward, in calendar weeks, stretched like the forecasts."""
+    out = simulate(history, params, Plan.current(history, as_of), weeks=NEXT_WEEKS + 1, seed=seed)
+    low, mid, high = np.percentile(widen(out.monday_revenue[:, :NEXT_WEEKS], widening), [10, 50, 90], axis=0)
+    return [{"week": (out.first_monday + timedelta(weeks=i)).isoformat(),
+             "p10": round(float(low[i])), "p50": round(float(mid[i])), "p90": round(float(high[i]))}
+            for i in range(NEXT_WEEKS)]
+
+
 def _backtest(history: History, segments: list[str], seed: int, draws: int) -> dict | None:
     train_all, holdout_all = backtest.split(history.stops)
     if sum(s.ran for s in train_all) < MIN_TRAINING_STOPS or not any(s.ran for s in holdout_all):
@@ -145,6 +169,7 @@ def _backtest(history: History, segments: list[str], seed: int, draws: int) -> d
                         forecast_precip_mm={s.date: s.precip_mm for s in holdout_all if s.precip_mm is not None})
     ran = simulate(training, fitted.params, hindsight, weeks=weeks, seed=seed)
     return {"weeks": weeks, "scores": scores, "widening": factor, "max_rhat": fitted.max_rhat,
+            "past": _past_weeks(out.revenue, actual["revenue"], usable["revenue"], start),
             "mape_for_stops_that_ran": backtest.score(ran.revenue, actual["revenue"], usable["revenue"])["mape"]}
 
 
@@ -260,6 +285,10 @@ def calibrate(history: History, as_of: date, seed: int = 0, draws: int = 500) ->
     result.limitations = limitations
     result.parameter_ranges = _ranges(fitted.params, Design(history, run, segments))
     result.regulars = None if places == 1 else _regulars(history, fitted.params)
+    if history.has_sales:
+        result.weekly_sales = {
+            "past": [] if tested is None else tested["past"],
+            "next": _next_weeks(history, fitted.params, as_of, seed, result.range_widening)}
     result.assumptions = list(ASSUMPTIONS)
     if not result.groups["split"]:
         result.assumptions.append(result.groups["reason"])
