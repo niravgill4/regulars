@@ -15,6 +15,13 @@
       "when": 1798524668578,
       "tag": "0001_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798526671243,
+      "tag": "0002_awesome_sue_storm",
+      "breakpoints": true
     }
   ]
 }

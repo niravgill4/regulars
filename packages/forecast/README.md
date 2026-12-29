@@ -1,2 +1,7 @@
 # Forecast engine
-Deterministic agent model and calibration (Python). Built in Phases 3 and 4.
+
+Deterministic agent model and calibration. See `../../docs/FORECAST.md`.
+
+    uv sync
+    uv run pytest
+    echo '{"command":"calibrate","history":{...}}' | uv run python -m regulars_forecast
