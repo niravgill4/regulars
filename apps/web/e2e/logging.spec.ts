@@ -1,5 +1,5 @@
 import { expect, test } from './town';
-import { addLocation, dayWith, fillStop, isoDay, linkFor, logged, setUp, signIn, synced } from './helpers';
+import { addLocation, dayWith, fillStop, isoDay, linkFor, logged, newEmail, setUp, signIn, synced } from './helpers';
 
 test('signing in: a bad address, a used link, and the token leaving the address bar', async ({ page }) => {
   await page.goto('/');
@@ -205,4 +205,63 @@ test('a server that is down is not the same as lost work', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Can’t reach Regulars right now.')).toHaveCount(0);
   await synced(page);
+});
+
+test('a general area never saves what was typed, for a new spot or an old one', async ({ page }) => {
+  await page.route('https://nominatim.openstreetmap.org/**', (r) => r.fulfill({ json: [{ display_name: '12 Oak Street, Springfield', lat: '41.89237', lon: '-87.64518' }] }));
+  await setUp(page);
+  await synced(page);
+  const saved = () => page.evaluate(async () => {
+    const items = async (path: string) => ((await (await fetch(`/api/vendors${path}`)).json()) as { items: Record<string, unknown>[] }).items;
+    const [place] = await items(`/${(await items(''))[0]!.id as string}/locations`);
+    return { address: place!.address, area_only: place!.area_only, lat: place!.lat, lng: place!.lng };
+  });
+  const sheet = page.getByRole('dialog');
+  const edit = async () => { await page.goto('/settings'); await page.getByRole('button', { name: /Riverside/ }).click(); };
+  const find = async () => { await sheet.getByRole('button', { name: 'Find it' }).click(); await sheet.getByRole('button', { name: '12 Oak Street, Springfield' }).click(); };
+  await edit();
+  await sheet.getByLabel('Address (optional)').fill('12 Oak Street');
+  await find();
+  await sheet.getByRole('button', { name: 'Save location' }).click();
+  await expect.poll(saved).toEqual({ address: '12 Oak Street, Springfield', area_only: false, lat: 41.89237, lng: -87.64518 });
+
+  await edit();
+  await sheet.getByLabel('Keep a general area only').check();
+  await expect(sheet.getByText('We don’t save what you type here.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save location' }).click();
+  await expect.poll(saved).toEqual({ address: null, area_only: true, lat: 41.89, lng: -87.65 });
+
+  await edit();
+  await sheet.getByLabel('Neighborhood or area (optional)').fill('12 Oak Street');
+  await find();
+  await sheet.getByLabel('Name', { exact: true }).fill('Riverside Home');
+  await sheet.getByRole('button', { name: 'Save location' }).click();
+  await expect(page.getByRole('button', { name: /Riverside Home/ })).toBeVisible();
+  await synced(page);
+  expect(await saved()).toEqual({ address: null, area_only: true, lat: 41.89, lng: -87.65 });
+});
+
+test('an address typed before the page has finished loading still works', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route('**/_next/static/**/*.js*', async (r) => { await held; await r.continue(); });
+  await page.goto('/welcome', { waitUntil: 'commit' });
+  await page.getByLabel('Email').fill(newEmail());
+  release();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+});
+
+test('every page has its own title', async ({ page }) => {
+  await page.goto('/welcome');
+  await expect(page).toHaveTitle('Sign in | Regulars');
+  await setUp(page);
+  await expect(page).toHaveTitle('Regulars');
+  for (const name of ['Planner', 'Analytics', 'Sales', 'Settings']) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+    await expect(page).toHaveTitle(`${name} | Regulars`);
+  }
+  await page.goto('/planner/compare');
+  await expect(page).toHaveTitle('Compare plans | Regulars');
 });

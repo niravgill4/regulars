@@ -3,7 +3,7 @@ import { LocateFixed, Search } from 'lucide-react';
 import { useState } from 'react';
 import type { Location } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
-import { findAddress, roughly, type Place } from '@/lib/geocode';
+import { findAddress, placeToKeep, type Place } from '@/lib/geocode';
 import { LOCATION_TYPES } from '@/lib/words';
 import { useStore } from './store-provider';
 import { Button, Chips, Field, FieldError } from './ui';
@@ -51,10 +51,9 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
     const next = { ...(name.trim() ? {} : { name: 'Give this location a name.' }), ...(type ? {} : { type: 'Pick the closest type.' }) };
     setErrors(next);
     if (Object.keys(next).length || !store) return;
-    const at = spot && (areaOnly ? { lat: roughly(spot.lat), lng: roughly(spot.lng) } : spot);
     onSaved(await store.saveLocation(location?.id ?? null, {
-      name: name.trim(), type: type!, address: address.trim() || null, area_only: areaOnly,
-      lat: at?.lat ?? null, lng: at?.lng ?? null, typical_start: start || null, typical_end: end || null,
+      name: name.trim(), type: type!, ...placeToKeep(address, spot, areaOnly),
+      typical_start: start || null, typical_end: end || null,
     }));
   }
 
@@ -72,7 +71,7 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
         </div>
       </fieldset>
       <div className="space-y-3">
-        <Field label={areaOnly ? 'Neighborhood or area (optional)' : 'Address (optional)'} hint="Puts it on the map and fills in the weather. Finding an address sends it to OpenStreetMap.">
+        <Field label={areaOnly ? 'Neighborhood or area (optional)' : 'Address (optional)'} hint={areaOnly ? 'Only used to find the area. We don’t save what you type here. Finding it sends it to OpenStreetMap.' : 'Puts it on the map and fills in the weather. Finding an address sends it to OpenStreetMap.'}>
           {(p) => <input {...p} className="field" value={address} maxLength={300} autoComplete="off"
             onChange={(e) => { touch(setAddress)(e.target.value); setSpot(null); setPlaces([]); setLookupError(''); }} />}
         </Field>
@@ -98,7 +97,7 @@ export function useLocationForm({ location, suggestedName = '', onSaved }: { loc
         {spot && <p role="status" className="text-small">Spot found. It’s on your map, and weather will fill in for stops here.</p>}
         <label className="flex min-h-12 items-start gap-3 py-2">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-ink" checked={areaOnly} onChange={(e) => touch(setAreaOnly)(e.target.checked)} />
-          <span>Keep a general area only<span className="block text-small text-ink-2">For a home or private address. We save a point within about a kilometer.</span></span>
+          <span>Keep a general area only<span className="block text-small text-ink-2">For a home or private address. We save a point within about a kilometer, and not the address.</span></span>
         </label>
       </div>
     </>

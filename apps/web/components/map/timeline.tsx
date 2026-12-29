@@ -14,7 +14,7 @@ type Span = { from: string; to: string };
 const short = (date: string) => formatDate(date, { month: 'short', day: 'numeric' });
 
 /** Sales week by week. Drag across it, or move an end, to choose the weeks the map counts. */
-export function Timeline({ weeks, stops, count, span, onSpan, playback, narrow }: { weeks: string[]; stops: Stop[]; count: Stop[]; span: Span; onSpan: (span: Span) => void; playback: Playback; narrow: boolean }) {
+export function Timeline({ weeks, today, stops, count, span, onSpan, playback, narrow }: { weeks: string[]; today: string; stops: Stop[]; count: Stop[]; span: Span; onSpan: (span: Span) => void; playback: Playback; narrow: boolean }) {
   const { vendor, locations } = useRegulars();
   const money = moneyFormat(vendor!.currency);
   const box = useRef<HTMLDivElement>(null);
@@ -53,7 +53,7 @@ export function Timeline({ weeks, stops, count, span, onSpan, playback, narrow }
         {playback.playing ? <Pause aria-hidden size={18} fill="currentColor" strokeWidth={0} /> : <Play aria-hidden size={18} fill="currentColor" strokeWidth={0} className="ml-0.5" />}
       </button>
       <header className="flex min-w-0 flex-wrap items-center gap-x-3 md:flex-nowrap">
-        <b className="whitespace-nowrap">{playback.date ? formatDate(playback.date) : `${short(span.from)} to ${short(to === last ? addDays(weeks[last]!, 6) : addDays(span.to, 6))}`}</b>
+        <b className="whitespace-nowrap">{playback.date ? formatDate(playback.date) : `${short(span.from)} to ${to === last ? 'today' : short(addDays(span.to, 6))}`}</b>
         <span className="truncate text-small text-ink-3">{playback.date
           ? playback.at && `${locations.find((l) => l.id === playback.at!.location_id)?.name}, ${money(playback.at.gross_sales_cents ?? 0)}`
           : `${money(salesOf(count))}, ${plural(count.length, 'stop')}`}</span>

@@ -173,3 +173,15 @@ The owner replaced the five-owner beta with one user, the owner, on a real web a
 - **Part 12.** Checked in a browser on the production build: sign in, set up three places, import 20 weeks of sales, read the forecast, run a what-if. Partly met: 12.6, because daily totals cannot recover group sizes or splits (see `FORECAST.md`).
 - **Not checked:** Vercel, Neon, Resend, a real till export, a real language model, live weather, Safari, Firefox, a real phone, a screen reader. Weather missed just after an import is not fetched again.
 
+
+## Pre-launch screen fixes, 2026-12-29
+| Part | Model |
+|---|---|
+| Screens, wording (including the template summary), browser checks | Claude Opus 5.6, medium effort |
+
+- **General area only** saved the typed address. It now saves the rough point and no address, also when an existing location is switched over. The API itself still accepts an address with `area_only`.
+- **Regulars on results** are now the difference from changing nothing ("0 to 2 fewer in 100"), from `delta.retention`. The two shares near 100% read as a promise. "Regular visits" is called orders, which is what the engine counts. The rough headcount moved to "How far to trust this".
+- **The map's week range** ends "to today" instead of on the coming Sunday.
+- **Found while testing:** in WebKit the bars under "Where the change comes from" had no width; an email address typed or filled in before the sign-in page's code arrived was wiped, in every browser; on a phone the menu could cover the focused button; some figures on the orange scale were too faint; every page had the same title; one table's headers were off by a column for a screen reader.
+- **Browsers.** All 101 browser tests pass in Chromium. In Firefox 162, 45 of 61 pass, and the map was also drawn there with software graphics. The other 16 use things the test tool can't do there yet (reading request bodies, switching the network off, dropping), so forecasts, comparing plans and logging with the server gone were tried in Firefox by script, on the real engine. Dragging a location onto a day starts in Firefox, but the drop could not be tested; the list on each day does the same. WebKitGTK 2.52, the open source relative of Safari, was driven through sign-in, every main page, logging a stop and a what-if on the real engine, at desktop and phone widths. Screen reader output was read from the browser's accessibility tree.
+- **Not checked:** Safari itself on a Mac or iPhone, a real phone, dropping in Firefox, and VoiceOver, NVDA or TalkBack.

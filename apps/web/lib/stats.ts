@@ -81,12 +81,12 @@ export function axis(max: number, lines = 4): { top: number; step: number } {
   return { step, top: Math.max(1, Math.ceil(max / step)) * step };
 }
 
-/** 0 to 1 onto the orange scale, from the palest to the darkest. */
+/** 0 to 1 onto the orange scale, from the palest to the darkest. It skips a narrow band where neither ink nor white can be read. */
 export function heat(share: number): { background: string; color: string } {
   const [a, b, c] = [[253, 236, 227], [240, 150, 116], [184, 48, 8]] as const;
-  const f = Math.min(1, Math.max(0, share));
+  const f = share > 0.77 && share < 0.86 ? (share < 0.815 ? 0.77 : 0.86) : Math.min(1, Math.max(0, share));
   const [from, to, t] = f < 0.5 ? [a, b, f * 2] : [b, c, f * 2 - 1];
-  return { background: `rgb(${from.map((v, i) => Math.round(v + (to[i]! - v) * t)).join(' ')})`, color: f > 0.8 ? '#fff' : 'var(--ink)' };
+  return { background: `rgb(${from.map((v, i) => Math.round(v + (to[i]! - v) * t)).join(' ')})`, color: f >= 0.86 ? '#fff' : 'var(--ink)' };
 }
 
 export const onMap = (l: Pick<Location, 'lat' | 'lng'>): l is { lat: number; lng: number } => l.lat !== null && l.lng !== null;

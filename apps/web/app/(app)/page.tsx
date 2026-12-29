@@ -96,7 +96,7 @@ function Home() {
 
       <WeekPanel week={week} today={today} active={active} values={values} show={show} ran={ran} selected={selected} onPick={pick} />
       {spot && <SpotPanel location={spot} stops={stops} from={weeks[0]!} today={today} onClose={close} />}
-      {ran.length > 0 && <Timeline weeks={weeks} stops={selected ? ran.filter((s) => s.location_id === selected) : ran} count={selected ? within.filter((s) => s.location_id === selected) : within} span={shown} onSpan={(next) => { playback.stop(); setSpan(next); }} playback={playback} narrow={Boolean(spot)} />}
+      {ran.length > 0 && <Timeline weeks={weeks} today={today} stops={selected ? ran.filter((s) => s.location_id === selected) : ran} count={selected ? within.filter((s) => s.location_id === selected) : within} span={shown} onSpan={(next) => { playback.stop(); setSpan(next); }} playback={playback} narrow={Boolean(spot)} />}
     </div>
   );
 }

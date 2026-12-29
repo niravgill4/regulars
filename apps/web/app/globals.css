@@ -59,6 +59,8 @@
 
 @layer base {
   html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+  /* The menu sits over the bottom of a phone's screen, so whatever has the focus stops above it. */
+  @media (width < 820px) { html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); } }
   body { background: var(--paper); color: var(--ink); font-size: var(--fs-body); line-height: 1.42; font-weight: 450; -webkit-tap-highlight-color: transparent; }
   h1, h2, h3, b, strong { font-weight: 650; }
   h1, h2 { text-wrap: balance; letter-spacing: -0.015em; }
