@@ -1,0 +1,107 @@
+{
+  "generator_version": 1,
+  "seed": 1101,
+  "price_change": 0,
+  "segments": {
+    "office_worker": {
+      "N": 120,
+      "b0": -4.0,
+      "a": 2.0,
+      "t": 2.5,
+      "p": 0.25,
+      "w": 0.4,
+      "e": 0.0,
+      "loyalty": 0.5,
+      "habit_half_life_days": 30,
+      "rain_threshold_mm": 1.0,
+      "location_affinity": {
+        "07bddc90-2318-5e58-920f-ebf3af31dc26": 0.5,
+        "27d11846-d2cc-5c14-a01e-e64e7ac93909": 0.3
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.7,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.9,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 1.0,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.9,
+        "Thu:evening": 0.0,
+        "Fri:lunch": 0.6,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.0,
+        "Sat:evening": 0.0,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    },
+    "loyal_local": {
+      "N": 50,
+      "b0": -3.0,
+      "a": 1.5,
+      "t": 0.8,
+      "p": 0.3,
+      "w": 0.1,
+      "e": 0.0,
+      "loyalty": 0.4,
+      "habit_half_life_days": 40,
+      "rain_threshold_mm": 1.0,
+      "location_affinity": {
+        "07bddc90-2318-5e58-920f-ebf3af31dc26": 0.3,
+        "27d11846-d2cc-5c14-a01e-e64e7ac93909": 0.3
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.5,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.6,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 0.6,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.6,
+        "Thu:evening": 0.0,
+        "Fri:lunch": 0.5,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.0,
+        "Sat:evening": 0.0,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    },
+    "occasional": {
+      "N": 150,
+      "b0": -4.5,
+      "a": 0.8,
+      "t": 0.6,
+      "p": 0.4,
+      "w": 0.05,
+      "e": 0.0,
+      "loyalty": 0.1,
+      "habit_half_life_days": 14,
+      "rain_threshold_mm": 2.0,
+      "location_affinity": {
+        "07bddc90-2318-5e58-920f-ebf3af31dc26": 0.1,
+        "27d11846-d2cc-5c14-a01e-e64e7ac93909": 0.1
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.5,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.5,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 0.5,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.5,
+        "Thu:evening": 0.0,
+        "Fri:lunch": 0.5,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.0,
+        "Sat:evening": 0.0,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    }
+  },
+  "avg_order_value_cents": {
+    "07bddc90-2318-5e58-920f-ebf3af31dc26": 1150,
+    "27d11846-d2cc-5c14-a01e-e64e7ac93909": 1250
+  }
+}

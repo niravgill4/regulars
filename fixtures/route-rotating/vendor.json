@@ -1,0 +1,89 @@
+{
+  "vendor": {
+    "id": "47060a63-0d5d-5b20-af3e-1c68fd6ae65b",
+    "name": "Rotating Rolls Co.",
+    "timezone": "America/New_York",
+    "currency": "USD"
+  },
+  "trucks": [
+    {
+      "id": "657cc04a-d998-5c88-859d-c9e6ed4c21c8",
+      "name": "Truck 1",
+      "capacity_per_hour": 30
+    }
+  ],
+  "locations": [
+    {
+      "id": "1801fffe-5983-5db7-96ce-e39758dec645",
+      "name": "Harbor Street Corner",
+      "address": "1 Test Harbor St, New York, NY 10004",
+      "area_only": false,
+      "lat": 40.7033,
+      "lng": -74.017,
+      "type": "street",
+      "permit_status": "yes",
+      "typical_start": "11:00",
+      "typical_end": "14:00"
+    },
+    {
+      "id": "2000468b-1818-5d32-99f4-43ef85a75c19",
+      "name": "Eastgate Elementary Staff Lot",
+      "address": "60 Fictional Pl, New York, NY 10009",
+      "area_only": false,
+      "lat": 40.7266,
+      "lng": -73.979,
+      "type": "school",
+      "permit_status": "pending",
+      "typical_start": "10:30",
+      "typical_end": "13:00"
+    },
+    {
+      "id": "b8c8a132-e050-5d2b-bc68-656195849a94",
+      "name": "Fairview Medical Plaza",
+      "address": "300 Mock Ave, New York, NY 10010",
+      "area_only": false,
+      "lat": 40.741,
+      "lng": -73.983,
+      "type": "hospital",
+      "permit_status": "yes",
+      "typical_start": "11:00",
+      "typical_end": "14:00"
+    },
+    {
+      "id": "ff09c0e6-956f-54c7-8136-306432ca7162",
+      "name": "Maple Yard Construction Site",
+      "address": "88 Invented Ct, New York, NY 10011",
+      "area_only": false,
+      "lat": 40.739,
+      "lng": -74.0,
+      "type": "construction",
+      "permit_status": "pending",
+      "typical_start": "07:00",
+      "typical_end": "11:00"
+    },
+    {
+      "id": "9d236692-023a-585d-b8ef-f3bd68a17743",
+      "name": "Union Market Square",
+      "address": "5 Example Sq, New York, NY 10003",
+      "area_only": false,
+      "lat": 40.7322,
+      "lng": -73.9897,
+      "type": "street",
+      "permit_status": "yes",
+      "typical_start": "15:30",
+      "typical_end": "19:30"
+    },
+    {
+      "id": "7cfea817-4dbf-57b7-8352-6fc08a958236",
+      "name": "Northgate Civic Center",
+      "address": "450 Sample Blvd, New York, NY 10022",
+      "area_only": false,
+      "lat": 40.758,
+      "lng": -73.968,
+      "type": "other",
+      "permit_status": "unknown",
+      "typical_start": "11:30",
+      "typical_end": "14:30"
+    }
+  ]
+}

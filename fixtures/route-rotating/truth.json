@@ -1,0 +1,123 @@
+{
+  "generator_version": 1,
+  "seed": 3303,
+  "price_change": 0,
+  "segments": {
+    "route_follower": {
+      "N": 110,
+      "b0": -2.2,
+      "a": 2.5,
+      "t": 1.0,
+      "p": 0.2,
+      "w": 0.08,
+      "e": 0.0,
+      "loyalty": 0.15,
+      "habit_half_life_days": 45,
+      "rain_threshold_mm": 2.0,
+      "location_affinity": {
+        "1801fffe-5983-5db7-96ce-e39758dec645": 0.15,
+        "2000468b-1818-5d32-99f4-43ef85a75c19": 0.15,
+        "b8c8a132-e050-5d2b-bc68-656195849a94": 0.15,
+        "ff09c0e6-956f-54c7-8136-306432ca7162": 0.15,
+        "9d236692-023a-585d-b8ef-f3bd68a17743": 0.15,
+        "7cfea817-4dbf-57b7-8352-6fc08a958236": 0.15
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.0,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.6,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 0.0,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.6,
+        "Thu:evening": 0.3,
+        "Fri:lunch": 0.0,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.4,
+        "Sat:evening": 0.5,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    },
+    "occasional": {
+      "N": 150,
+      "b0": -3.0,
+      "a": 1.0,
+      "t": 0.5,
+      "p": 0.3,
+      "w": 0.05,
+      "e": 0.0,
+      "loyalty": 0.05,
+      "habit_half_life_days": 20,
+      "rain_threshold_mm": 2.0,
+      "location_affinity": {
+        "1801fffe-5983-5db7-96ce-e39758dec645": 0.1,
+        "2000468b-1818-5d32-99f4-43ef85a75c19": 0.1,
+        "b8c8a132-e050-5d2b-bc68-656195849a94": 0.1,
+        "ff09c0e6-956f-54c7-8136-306432ca7162": 0.1,
+        "9d236692-023a-585d-b8ef-f3bd68a17743": 0.1,
+        "7cfea817-4dbf-57b7-8352-6fc08a958236": 0.1
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.0,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.5,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 0.0,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.5,
+        "Thu:evening": 0.0,
+        "Fri:lunch": 0.0,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.6,
+        "Sat:evening": 0.0,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    },
+    "loyal_local": {
+      "N": 40,
+      "b0": -2.2,
+      "a": 3.0,
+      "t": 0.5,
+      "p": 0.2,
+      "w": 0.12,
+      "e": 0.0,
+      "loyalty": 0.2,
+      "habit_half_life_days": 60,
+      "rain_threshold_mm": 2.0,
+      "location_affinity": {
+        "1801fffe-5983-5db7-96ce-e39758dec645": 0.1,
+        "2000468b-1818-5d32-99f4-43ef85a75c19": 0.0,
+        "b8c8a132-e050-5d2b-bc68-656195849a94": 0.05,
+        "ff09c0e6-956f-54c7-8136-306432ca7162": 0.0,
+        "9d236692-023a-585d-b8ef-f3bd68a17743": 0.2,
+        "7cfea817-4dbf-57b7-8352-6fc08a958236": 0.2
+      },
+      "schedule_affinity": {
+        "Mon:lunch": 0.0,
+        "Mon:evening": 0.0,
+        "Tue:lunch": 0.4,
+        "Tue:evening": 0.0,
+        "Wed:lunch": 0.0,
+        "Wed:evening": 0.0,
+        "Thu:lunch": 0.4,
+        "Thu:evening": 0.0,
+        "Fri:lunch": 0.0,
+        "Fri:evening": 0.0,
+        "Sat:lunch": 0.0,
+        "Sat:evening": 0.6,
+        "Sun:lunch": 0.0,
+        "Sun:evening": 0.0
+      }
+    }
+  },
+  "avg_order_value_cents": {
+    "1801fffe-5983-5db7-96ce-e39758dec645": 1200,
+    "2000468b-1818-5d32-99f4-43ef85a75c19": 1150,
+    "b8c8a132-e050-5d2b-bc68-656195849a94": 1350,
+    "ff09c0e6-956f-54c7-8136-306432ca7162": 1100,
+    "9d236692-023a-585d-b8ef-f3bd68a17743": 1500,
+    "7cfea817-4dbf-57b7-8352-6fc08a958236": 1600
+  }
+}
