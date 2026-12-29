@@ -13,7 +13,7 @@ export async function setup(deps: Partial<AppDeps> = {}) {
   const outbox: Email[] = [];
   const clock = { now: NOW };
   const app = createApp({
-    db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000',
+    db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', cardKey: 'test-card-key',
     email: { send: async (mail) => { outbox.push(mail); } }, ...deps,
   });
 

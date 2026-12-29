@@ -1,8 +1,9 @@
 'use client';
-import { Plus } from 'lucide-react';
+import { FileUp, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { stroke } from '@regulars/design';
+import { CardVisits } from '@/components/card-visits';
 import { useSheets } from '@/components/sheets';
 import { useLoaded, useRegulars, useStore } from '@/components/store-provider';
 import { useToast } from '@/components/toast';
@@ -57,6 +58,12 @@ export default function Settings() {
           </ul>
         )}
         <Button kind="quiet" className="mt-4" onClick={() => sheets.location()}><Plus aria-hidden size={20} strokeWidth={stroke} />Add a location</Button>
+      </section>
+      <section aria-labelledby="data">
+        <h2 id="data" className="text-lead">Data</h2>
+        <p className="mt-2 text-ink-2">Add past stops from a sales export or your own log. You see what’s in the file before anything is added.</p>
+        <Button kind="quiet" className="mt-3" onClick={() => router.push('/import')}><FileUp aria-hidden size={20} strokeWidth={stroke} />Import sales</Button>
+        <CardVisits vendor={vendor} />
       </section>
       <section aria-labelledby="account">
         <h2 id="account" className="text-lead">Account</h2>

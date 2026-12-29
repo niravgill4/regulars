@@ -1,0 +1,13 @@
+{
+  "name": "@regulars/importers",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./template": "./src/template.ts"
+  },
+  "dependencies": {
+    "@regulars/contracts": "*",
+    "csv-parse": "^7.0.3"
+  }
+}

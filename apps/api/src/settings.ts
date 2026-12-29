@@ -30,11 +30,13 @@ export function readSettings(env: Record<string, string | undefined>) {
   const allowedEmails = ownerList(env.OWNER_EMAILS);
   const apiKey = env.RESEND_API_KEY?.trim();
   const resend = apiKey ? { apiKey, from: env.EMAIL_FROM || 'Regulars <onboarding@resend.dev>' } : null;
+  const cardKey = env.CARD_KEY?.trim() || null;
   // An app on the web must not let just anyone sign in, or print sign-in links into the host's logs.
   if (!LOCAL_HOSTS.has(new URL(appUrl).hostname)) {
     if (!appUrl.startsWith('https:')) throw new Error('APP_URL must start with https on the web.');
     if (!allowedEmails) throw new Error('Set OWNER_EMAILS to the addresses that may sign in.');
     if (!resend) throw new Error('Set RESEND_API_KEY so sign-in links can be emailed.');
+    if (!cardKey || cardKey.length < 32) throw new Error('Set CARD_KEY to a secret of 32 characters or more.');
   }
-  return { appUrl, allowedEmails, resend };
+  return { appUrl, allowedEmails, resend, cardKey };
 }

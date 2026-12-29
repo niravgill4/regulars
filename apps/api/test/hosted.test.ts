@@ -7,7 +7,8 @@ import { setup, tokenIn } from './helpers.ts';
 
 const ME = 'owner@example.com';
 const STRANGER = 'stranger@example.com';
-const HOSTED = { APP_URL: 'https://regulars.example', OWNER_EMAILS: ME, RESEND_API_KEY: 'key' };
+const CARD_KEY = 'k'.repeat(32);
+const HOSTED = { APP_URL: 'https://regulars.example', OWNER_EMAILS: ME, RESEND_API_KEY: 'key', CARD_KEY };
 
 describe('who may sign in', () => {
   const only = () => setup({ allowedEmails: new Set([ME]) });
@@ -49,7 +50,7 @@ describe('which host names answer', () => {
 
 describe('settings', () => {
   it('needs nothing on your own computer, and lets anyone sign in there', () => {
-    expect(readSettings({})).toEqual({ appUrl: 'http://localhost:3000', allowedEmails: null, resend: null });
+    expect(readSettings({})).toEqual({ appUrl: 'http://localhost:3000', allowedEmails: null, resend: null, cardKey: null });
   });
 
   it('reads the owner list and the email key on the web', () => {
@@ -57,10 +58,12 @@ describe('settings', () => {
       appUrl: 'https://regulars.example',
       allowedEmails: new Set([ME, 'two@example.com']),
       resend: { apiKey: 'key', from: 'Regulars <onboarding@resend.dev>' },
+      cardKey: CARD_KEY,
     });
   });
 
-  it('refuses to start on the web without an owner, an email key or https', () => {
+  it('refuses to start on the web without an owner, an email key, a card key or https', () => {
+    expect(() => readSettings({ ...HOSTED, CARD_KEY: 'short' })).toThrow('CARD_KEY');
     expect(() => readSettings({ ...HOSTED, OWNER_EMAILS: ' ' })).toThrow('OWNER_EMAILS');
     expect(() => readSettings({ ...HOSTED, RESEND_API_KEY: '' })).toThrow('RESEND_API_KEY');
     expect(() => readSettings({ ...HOSTED, APP_URL: 'http://regulars.example' })).toThrow('https');

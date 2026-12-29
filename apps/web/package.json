@@ -14,6 +14,7 @@
     "@regulars/api": "*",
     "@regulars/contracts": "*",
     "@regulars/design": "*",
+    "@regulars/importers": "*",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",

@@ -14,8 +14,12 @@ export type AppDeps = {
   weather: WeatherProvider | null;
   now: () => Date;
   email: EmailSender;
+  /** Secret for scrambling card digits. Kept outside the database, so a copy of the database cannot be unscrambled. */
+  cardKey: string;
   /** Where the web app runs. Sign-in links point here. */
   appUrl: string;
+  /** Keeps work going after the answer, on a host that would otherwise pause. */
+  background?: (work: Promise<unknown>) => void;
   /** The only addresses that may sign in, lower case. Anyone may when there is no list. */
   allowedEmails?: ReadonlySet<string> | null;
 };

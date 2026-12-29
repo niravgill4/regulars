@@ -9,14 +9,23 @@ export type Reply<T> =
   /** No answer, or a fault on the other side. Worth trying again. */
   | { ok: false; kind: 'unreachable' };
 
-export async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<Reply<T>> {
+/** A big sales file is gzipped: the host refuses request bodies over 4.5 MB. */
+async function encode(json: string) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (json.length < 1_000_000 || typeof CompressionStream === 'undefined') return { headers, body: json };
+  const packed = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+  return { headers: { ...headers, 'content-encoding': 'gzip' }, body: await new Response(packed).blob() };
+}
+
+export async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, timeoutMs = 20_000): Promise<Reply<T>> {
   let response: Response;
   try {
+    const sent = body === undefined ? null : await encode(JSON.stringify(body));
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+      headers: sent?.headers,
+      body: sent?.body,
+      signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     });
   } catch {

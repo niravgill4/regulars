@@ -21,6 +21,24 @@ Date: 2026-12-29. "Default" means the owner had not answered when it was applied
 - **Email:** Resend on the web (`HOSTING.md`). Without `RESEND_API_KEY` nothing is sent and messages are saved to a folder.
 - **Who answers:** locally the API listens on 127.0.0.1. It refuses other host names apart from the app's own, and accepts only JSON writes.
 
+## Phase 6 decisions
+- **Imports run in the request.** Parsing and saving take seconds even for a large file. Weather is filled after the answer (on Vercel through `waitUntil`); if that is cut off, those stops stay without weather.
+- **Large files are sent gzipped,** because Vercel Functions refuse bodies over 4.5 MB. The unpacked size is capped at 40 MB.
+- **No import history table,** so no new migration. A stop made from a file gets an id worked out from the file's rows, which is what makes a second import add nothing.
+- **A logged stop is never overwritten** by an import.
+- **One stop per place and day** from a sales file. Two services at one place on one day are added together.
+- **POS order:** generic CSV, then Square, Toast, Clover, SumUp, as the build prompt lists them. Which one the beta owners use is still open.
+- **Before anyone but the owner can sign in:** limit how often one owner can import.
+
+## Card codes from imports
+Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
+- Only when the owner ticks it, per import. Kept per card sale: local time, amount, and a code.
+- The code is HMAC-SHA256 of vendor, card type and last 4 digits, with a secret kept outside the database (`CARD_KEY` on the web, `data/card-key` locally). Last-4 digits are only 10,000 values, so a plain salted hash in the same database could be reversed.
+- No names, phones, emails or longer card numbers are stored.
+- **The count is rough.** Different people can share a card type and last 4 digits, and one person with two cards counts twice.
+- Deleting a stop, or the vendor, deletes its codes. Nothing reads them yet.
+- Which exports carry the digits: Square ("PAN Suffix") and SumUp are guessed from memory. Toast's order export has none.
+
 ## Still open for sign-in
 - The weather cache is shared by all owners, so a fast answer can show that someone had a stop near there that day. Fix before anyone but the owner can sign in.
 - Add account deletion. Deleting a vendor leaves the account's email address stored (Part 8, due in Phase 7).

@@ -5,7 +5,8 @@
   "workspaces": [
     "apps/*",
     "packages/contracts",
-    "packages/design"
+    "packages/design",
+    "packages/importers"
   ],
   "engines": {
     "node": ">=22"

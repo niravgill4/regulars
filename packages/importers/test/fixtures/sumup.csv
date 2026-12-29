@@ -1,0 +1,17 @@
+Date;Time;Type;Transaction ID;Receipt Number;Payment Method;Status;Quantity;Description;Currency;Price (Gross);Price (Net);Tax;Tax rate;Account
+12/03/2026;11:40;Sale;T1001;R1001;Card;Successful;1;Coffee;EUR;4,50;3,78;0,72;19;Demo Account
+12/03/2026;11:40;Sale;T1001;R1001;Card;Successful;2;Croissant;EUR;7,00;5,88;1,12;19;Demo Account
+12/03/2026;12:15;Sale;T1002;R1002;Card;Successful;1;Lunch special;EUR;12,90;10,84;2,06;19;Demo Account
+12/03/2026;13:05;Sale;T1003;R1003;Cash;Successful;1;Tea;EUR;3,20;2,69;0,51;19;Demo Account
+12/03/2026;16:20;Refund;T1005;R1001;Card;Successful;1;Coffee;EUR;-4,50;-3,78;-0,72;19;Demo Account
+12/03/2026;17:00;Sale;T1004;R1004;Card;Failed;1;Lunch special;EUR;9,80;8,24;1,56;19;Demo Account
+13/03/2026;09:50;Sale;T2001;R2001;Card;Successful;1;Filter coffee;EUR;2,80;2,35;0,45;19;Demo Account
+13/03/2026;10:05;Sale;T2002;R2002;Cash;Successful;1;Muffin;EUR;3,40;2,86;0,54;19;Demo Account
+13/03/2026;14:45;Sale;T2003;R2003;Card;Successful;1;Sandwich;EUR;6,90;5,80;1,10;19;Demo Account
+13/03/2026;15:10;Sale;T2003;R2003;Card;Successful;1;Juice;EUR;3,50;2,94;0,56;19;Demo Account
+13/03/2026;15:30;Sale;T2004;R2004;Card;Successful;1;Soup;EUR;5,20;4,37;0,83;19;Demo Account
+14/03/2026;11:00;Sale;T3001;R3001;Card;Successful;2;Cake slice;EUR;9,00;7,56;1,44;19;Demo Account
+14/03/2026;11:20;Sale;T3002;R3002;Card;Successful;1;Espresso;EUR;2,40;2,02;0,38;19;Demo Account
+14/03/2026;12:40;Sale;T3002;R3002;Card;Successful;1;Water;EUR;1,50;1,26;0,24;19;Demo Account
+14/03/2026;13:55;Sale;T3003;R3003;Wallet;Successful;1;Brunch plate;EUR;13,50;11,34;2,16;19;Demo Account
+14/03/2026;17:30;Sale;T3004;R3004;Card;Successful;1;Latte;EUR;3,80;3,19;0,61;19;Demo Account

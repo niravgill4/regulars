@@ -14,6 +14,7 @@ Decided by the owner on 2026-12-29: a real web address, for the owner only, on V
 |---|---|
 | `OWNER_EMAILS` | The addresses that may sign in, separated by commas |
 | `RESEND_API_KEY` | From resend.com. Without a verified domain, Resend delivers only to the address that owns the Resend account |
+| `CARD_KEY` | A random secret of 32 characters or more, for scrambling card digits. Do not change it later, or old and new card codes stop matching |
 | `EMAIL_FROM` | Optional. A sender on a domain verified in Resend |
 | `APP_URL` | Optional. Only for your own domain; otherwise Vercel's production address is used |
 

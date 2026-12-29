@@ -39,7 +39,12 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (prefers-color-scheme: dark) { :focus-visible { outline-color: var(--loss); } }
   dialog { color: inherit; }
+  /* Keeps a focused control clear of a button row that sticks to the bottom. */
+  html:has([data-dock]) { scroll-padding-bottom: 10rem; }
 }
+
+/* A message must not cover the button row that sticks to the bottom. */
+html:has([data-dock]) [data-toast] { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 
 @utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 @utility field {

@@ -6,7 +6,7 @@ Source of truth: `apps/api/src/db/schema.ts`. Money is integer cents. Dates are 
 |---|---|---|
 | owners, sign_in_links, sessions | Accounts and sign-in. Tokens are stored as hashes | `/api/auth` |
 | vendors, trucks, locations, stops | The owner's records | Yes |
-| visits | Optional hashed customer data | No |
+| visits | Optional card codes (see DECISIONS.md) | Written by imports, read and deleted at `/card-visits` |
 | regulars, calibration_records, scenarios, results | Model output and what-ifs | No, later phases |
 | weather_cache | Hourly weather per rounded place and day | Internal |
 
