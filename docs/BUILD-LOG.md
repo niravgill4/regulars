@@ -52,6 +52,20 @@ Backtest, seed 7, last 8 weeks held out:
 | brewery-event | ready | 13% | 7 of 8 | 4% |
 | route-rotating | learning (2 weeks and 6 stops short) | none | none | none |
 
+## Phase 6, imports, 2026-12-29
+| Part | Model |
+|---|---|
+| Importer core, generic and own-log reading, import API, card codes, tests, docs | Claude Sonnet 5.6, high effort |
+| Square, Toast, Clover and SumUp header presets, each with a synthetic export and test | Claude Haiku 5.5, one task each |
+| Import screens and their browser tests | Claude Opus 5.6, medium effort |
+
+- Each of the four synthetic POS exports, the three fixture vendors' logs and the template import once, then add nothing the second time.
+- A 14 MB file previews in about 3 seconds locally. Next.js cut requests at 10 MB until `next.config.ts` raised it.
+- **Not checked against a real export from any system.** Toast's headings come from Toast's published field list. Square, Clover and SumUp headings are from memory.
+- Not checked: a real phone, Safari, a screen reader, upload time on a mobile connection.
+- Known limits: two services at one place on one day become one stop. A Clover partial refund on a paid order is not subtracted.
+- No independent code review yet.
+
 ## Phase 5 backend, 2026-12-29
 - `test-first-implementation` used.
 - A what-if on the brewery fixture, over the running API: about 20 seconds the first time (fitting the model) and about 1 second to simulate. Under the 60 second target.

@@ -1,0 +1,16 @@
+Order Date,Order ID,Invoice Number,Order Number,Tender,Order Payment State,Refunds Total,Manual Refunds Total,Order Total,Payments Total,Discount Total,Tax Total,Tip Total,Service Charge Total,Order Employee ID,Order Employee Name,Note,Currency
+05-Mar-2026 09:15 AM CST,SYN-01,SYN-INV-01,1,Visa,paid,$0.00,$0.00,$12.00,$12.00,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+05-Mar-2026 11:40 AM CST,SYN-02,SYN-INV-02,2,Mastercard,paid,$0.00,$0.00,$8.50,$8.50,$0.00,$0.00,$0.00,$0.00,SYN-E2,Test Employee B,,USD
+05-Mar-2026 01:05 PM CST,SYN-03,SYN-INV-03,3,Cash,paid,$0.00,$0.00,$20.25,$20.25,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+05-Mar-2026 06:30 PM CST,SYN-04,SYN-INV-04,4,Visa,paid,$0.00,$0.00,$35.00,$35.00,$0.00,$0.00,$0.00,$0.00,SYN-E2,Test Employee B,,USD
+05-Mar-2026 07:10 PM CST,SYN-05,SYN-INV-05,5,Visa,voided,$0.00,$0.00,$14.00,$0.00,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+06-Mar-2026 10:00 AM CST,SYN-06,SYN-INV-06,6,Visa,paid,$0.00,$0.00,$9.75,$9.75,$0.00,$0.00,$0.00,$0.00,SYN-E3,Test Employee C,,USD
+06-Mar-2026 12:20 PM CST,SYN-07,SYN-INV-07,7,Cash,paid,$0.00,$0.00,$18.00,$18.00,$0.00,$0.00,$0.00,$0.00,SYN-E3,Test Employee C,,USD
+06-Mar-2026 12:45 PM CST,SYN-08,SYN-INV-08,8,Visa,refunded,$6.25,$0.00,$6.25,$6.25,$0.00,$0.00,$0.00,$0.00,SYN-E2,Test Employee B,,USD
+06-Mar-2026 02:15 PM CST,SYN-09,SYN-INV-09,9,Mastercard,paid,$0.00,$0.00,$22.50,$22.50,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+06-Mar-2026 05:50 PM CST,SYN-10,SYN-INV-10,10,Visa,paid,$0.00,$0.00,$41.00,$41.00,$0.00,$0.00,$0.00,$0.00,SYN-E3,Test Employee C,,USD
+06-Mar-2026 08:40 PM CST,SYN-11,SYN-INV-11,11,Visa,open,$0.00,$0.00,$5.00,$0.00,$0.00,$0.00,$0.00,$0.00,SYN-E3,Test Employee C,,USD
+07-Mar-2026 09:45 AM CST,SYN-12,SYN-INV-12,12,Cash,paid,$0.00,$0.00,$11.00,$11.00,$0.00,$0.00,$0.00,$0.00,SYN-E2,Test Employee B,,USD
+07-Mar-2026 03:30 PM CST,SYN-13,SYN-INV-13,13,Visa,paid,$0.00,$0.00,$16.50,$16.50,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+07-Mar-2026 04:05 PM CST,SYN-14,SYN-INV-14,14,Mastercard,paid,$0.00,$0.00,$7.25,$7.25,$0.00,$0.00,$0.00,$0.00,SYN-E1,Test Employee A,,USD
+07-Mar-2026 07:25 PM CST,SYN-15,SYN-INV-15,15,Visa,paid,$0.00,$0.00,$28.75,$28.75,$0.00,$0.00,$0.00,$0.00,SYN-E3,Test Employee C,,USD

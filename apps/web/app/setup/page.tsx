@@ -124,7 +124,10 @@ function HistoryStep() {
           <span><span className="block font-bold">{stops.length ? 'Log another past stop' : 'Log past stops'}</span><span className="block text-ink-2">{stops.length ? `${stops.length} logged so far${online ? '' : ', saved on this phone'}` : 'A few seconds each, from memory or a notebook'}</span></span>
           <ChevronRight aria-hidden strokeWidth={stroke} />
         </button>
-        <div className={option}><span><span className="block font-bold">Import a sales export</span><span className="block text-ink-2">Not available yet. Square, Toast, Clover and SumUp files are planned.</span></span></div>
+        <button type="button" className={`${option} active:bg-wash`} onClick={() => router.push('/import?from=setup')}>
+          <span><span className="block font-bold">Import a sales export</span><span className="block text-ink-2">From Square, Toast, Clover, SumUp or any CSV file</span></span>
+          <ChevronRight aria-hidden strokeWidth={stroke} />
+        </button>
         <button type="button" className={`${option} active:bg-wash`} onClick={() => router.replace('/')}>
           <span><span className="block font-bold">{stops.length ? 'Finish setup' : 'Start fresh'}</span><span className="block text-ink-2">{stops.length ? 'Go to your home screen' : 'Log from today on'}</span></span>
           <ChevronRight aria-hidden strokeWidth={stroke} />

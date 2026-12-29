@@ -114,3 +114,34 @@ A change that does not fit the current schedule (dropping a stop that isn't ther
 - Errors are `{ "error": { "code", "message", "fields"? } }`. `message` and `fields` are written to be shown to the owner.
 - Stop times default to the location's typical hours.
 - Weather fills from the service hours when the location has coordinates. It stays empty if the service is slow or down, and is not retried until the stop's date, place or times change. Weather the owner sends is kept and marked `manual`.
+
+## Imports
+
+Both take the same body and need the vendor to be the owner's.
+
+| Method and path | Does |
+|---|---|
+| POST `/api/vendors/:vendorId/imports/preview` | Reads the file and says what would happen. Stores nothing |
+| POST `/api/vendors/:vendorId/imports/commit` | The same, then stores the new stops. Adds `created` |
+
+Body: `content` (the file as text, up to 15 million characters), and optionally `format`, `kind`,
+`columns`, `date_order`, `truck_id`, `places`, `days`. Types: `ImportRequest`, `ImportPreview`.
+
+- Call preview again each time the owner changes a choice. Commit plans from scratch the same way.
+- `days` and `places` with no choice are left out of the commit and counted in `stops.needs_location`.
+- `missing` not empty: nothing can be imported until those columns are chosen. Commit answers 400 `fields.columns`.
+- With more than one active truck, `truck_id` is required (400 `fields.truck_id`).
+- A file that is not a usable CSV is 400 `fields.content`.
+- A stop already logged for that truck, place and day is never changed. Other totals count as `different`.
+- Weather for new stops is filled after the answer is sent. It stays empty if the service fails.
+
+### Card codes
+
+Off unless a commit sends `save_cards: true`. `preview.cards` says how many card sales a commit would keep.
+
+| Method and path | Does |
+|---|---|
+| GET `/api/vendors/:vendorId/card-visits` | What is kept (`CardData`): counts, date range and the five newest rows |
+| DELETE `/api/vendors/:vendorId/card-visits` | Deletes all of it. Stops stay |
+
+Importing the same file again with `save_cards: true` adds the codes for stops already logged.

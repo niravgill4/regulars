@@ -18,7 +18,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Context value={show}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center md:bottom-8">
+      <div role="status" data-toast className="pointer-events-none fixed inset-x-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center md:bottom-8">
         {toast && (
           <div key={toast.key} className="rise pointer-events-auto flex min-h-13 max-w-md items-center gap-4 rounded-card bg-ink px-5 text-paper">
             <span className="py-3">{toast.text}</span>

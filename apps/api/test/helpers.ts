@@ -10,7 +10,7 @@ export function setup(deps: Partial<AppDeps> = {}) {
   const outbox: Email[] = [];
   const clock = { now: NOW };
   const all = {
-    db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000',
+    db, weather: null, now: () => clock.now, appUrl: 'http://localhost:3000', cardKey: 'test-card-key',
     email: { send: async (mail) => { outbox.push(mail); } },
     engine: async () => { throw new Error('This test has no forecast engine.'); }, llm: null, ...deps,
   } satisfies AppDeps;
