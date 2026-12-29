@@ -28,5 +28,6 @@ Date: 2026-12-29. "Default" means the owner had not answered when it was applied
 - **Jobs:** not needed yet. Plan for Phase 5: a jobs table in the database and one local worker process.
 - **MiroFish:** separate service, unmodified, pinned as a submodule. See `MIROFISH-CHANGES.md`.
 
-## Open for the owner
-- MiroFish's HTTP API has no call that turns aggregated numbers into a persona or summary. Its profiles come from a Zep knowledge graph built from documents, and its reports belong to a simulation run, which we will not do. Suggestion for Phase 5: call the LLM directly and leave MiroFish out of the running app. That also removes the Zep key and most of the AGPL question.
+## Decided by the owner, 2026-12-29
+- **Sign-in:** build it now, alongside Phase 2.
+- **Phase 5:** call the LLM directly for personas and summaries, not through MiroFish. MiroFish's HTTP API has no call that turns aggregated numbers into either. It stays a submodule but is not part of the running app, so no Zep key is needed. Row 4 above still applies: the same OpenAI-compatible settings.
