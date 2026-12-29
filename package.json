@@ -4,15 +4,20 @@
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/contracts"
+    "packages/contracts",
+    "packages/design"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "dev": "npm run dev -w @regulars/api",
+    "dev:web": "npm run dev -w @regulars/web",
+    "build:web": "npm run build -w @regulars/web",
+    "start:web": "npm run start -w @regulars/web",
+    "test:e2e": "npm run e2e -w @regulars/web",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "db:generate": "npm run db:generate -w @regulars/api",
     "db:check": "npm run db:check -w @regulars/api",
     "seed": "npm run seed -w @regulars/api"
