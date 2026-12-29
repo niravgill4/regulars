@@ -1,14 +1,12 @@
 // The figures a summary may use, put into words by code. The template summary is these sentences,
 // and a model's summary may use no number that is not in them (build prompt 5.9).
-import type { Confidence, LocationEffect, Range, Retention } from '@regulars/contracts';
+import { regularsChange, type Confidence, type LocationEffect, type Range, type Retention } from '@regulars/contracts';
 
 export type NarrativeInput = {
   currency: string;
   /** Plain sentences for the changes. */
   summary: string[];
-  delta: { revenue_cents: Range | null; stops: Range; orders: Range | null; regular_visits: Range | null; retention: Retention };
-  baseline: { retention: Retention };
-  scenario: { retention: Retention };
+  delta: { revenue_cents: Range | null; orders: Range | null; retention: Retention };
   by_location: { name: string; revenue_cents: Range | null; orders: Range | null; effect: LocationEffect['effect'] }[];
   confidence: Confidence;
   calibration: { holdout_weeks: number; mape_revenue: number | null; coverage_p10_p90: number | null };
@@ -33,10 +31,13 @@ function money(currency: string) {
   };
 }
 
-/** Whole numbers from 10 up, one decimal below, so a small change does not read as none. */
-function count(n: number) {
-  const size = Math.abs(n) >= 10 ? Math.round(Math.abs(n)) : Math.round(Math.abs(n) * 10) / 10;
-  return signed(size === 0 ? 0 : n, size.toLocaleString('en-US'));
+/** Whole numbers, or one decimal when the whole range is under 10, so a small change does not read as none. */
+function counter({ p10, p90 }: Range) {
+  const steps = Math.max(Math.abs(p10), Math.abs(p90)) >= 10 ? 1 : 10;
+  return (n: number) => {
+    const size = Math.round(Math.abs(n) * steps) / steps;
+    return signed(size === 0 ? 0 : n, size.toLocaleString('en-US'));
+  };
 }
 
 const share = (n: number) => `${Math.round(n * 100)}%`;
@@ -53,24 +54,22 @@ function paragraphs(input: NarrativeInput): string[][] {
       : `You tested these changes: ${sentence(input.summary.join('; '))}`,
     delta.revenue_cents ? `Weekly revenue could change by ${between(delta.revenue_cents, cash)}.`
       : 'Sales were not logged, so money is not forecast.',
-    delta.regular_visits ? `Regular visits a week could change by ${between(delta.regular_visits, count)}.`
-      : delta.orders ? 'With one location, there are no figures for regular visits.'
-        : 'Order counts were not logged, so visits are not forecast.',
+    // The engine's "regular visits" are all orders, so they are called orders.
+    delta.orders ? `Orders a week could change by ${between(delta.orders, counter(delta.orders))}.`
+      : 'Order counts were not logged, so orders are not forecast.',
   ];
 
-  const retention = (['4', '12'] as const).flatMap((week) => {
-    const after = input.scenario.retention[week], before = input.baseline.retention[week];
-    if (!after || !before) return [];
-    return [`After ${week} weeks, the share of today's regulars still coming would be ${between(after, share)}. `
-      + `Without the change it would be ${between(before, share)}.`];
-  });
+  const week = delta.retention['12'] ? '12' : '4', kept = delta.retention[week], change = kept && regularsChange(kept);
+  const retention = !kept ? []
+    : [change ? `After ${week} weeks, ${change.range} of every 100 regulars would still be coming than without the change, most likely ${change.likely}.`
+      : `After ${week} weeks, about as many regulars would still be coming as without the change.`];
 
   const moved = input.by_location.filter((l) => l.effect !== 'unchanged')
     .sort((a, b) => Math.abs((b.revenue_cents ?? b.orders)?.p50 ?? 0) - Math.abs((a.revenue_cents ?? a.orders)?.p50 ?? 0))
     .slice(0, MAX_PLACES);
   const places = moved.map((l) => {
     const figures = l.revenue_cents ? `Its weekly sales could change by ${between(l.revenue_cents, cash)}.`
-      : l.orders ? `Its weekly orders could change by ${between(l.orders, count)}.` : '';
+      : l.orders ? `Its weekly orders could change by ${between(l.orders, counter(l.orders))}.` : '';
     const main = l.revenue_cents ?? l.orders;
     const unsure = main && main.p10 < 0 && main.p90 > 0;
     return `${l.name} ${unsure ? 'probably ' : ''}${l.effect}. ${figures}`.trim();

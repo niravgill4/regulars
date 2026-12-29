@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { LocationEffect, Range, Result } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import { formatDate, todayIn } from '@/lib/dates';
-import { accuracyText, countFormat, effectText, localTimes, moneyFormat, rangeText, shareFormat, verdict, type Format } from '@/lib/scenarios';
+import { accuracyText, countFormat, effectText, fewerButBigger, localTimes, moneyFormat, rangeText, regularsText, verdict, type Format } from '@/lib/scenarios';
 import { plural } from '@/lib/words';
 import { ChangeRange } from '../amount-range';
 import { useRegulars } from '../store-provider';
@@ -21,7 +21,7 @@ export function Results({ result: r }: { result: Result }) {
   const money = moneyFormat(vendor!.currency), moneyChange = moneyFormat(vendor!.currency, true), countChange = countFormat(true);
   const { revenue_cents: sales, orders } = r.delta;
   const now = r.baseline.weekly.revenue_cents, then = r.scenario.weekly.revenue_cents, lost = r.scenario.weekly.unmet_revenue_cents;
-  const staying = r.scenario.retention['12'], before = r.baseline.retention['12'];
+  const regulars = r.delta.retention['12'];
   const same = sales && money(sales.p10) === money(0) && money(sales.p90) === money(0);
   const places = r.by_location.filter((l) => l.effect !== 'unchanged');
   return (
@@ -47,12 +47,12 @@ export function Results({ result: r }: { result: Result }) {
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 lg:grid-cols-3">
         {now && then && <Fact label={`in sales a week, was ${rangeText(now, money)}`}>{rangeText(then, money)}</Fact>}
-        {orders && <Fact label="orders a week">{countChange(orders.p10) === countChange(orders.p90) && !Math.round(orders.p50) ? 'No change' : rangeText(orders, countChange)}</Fact>}
-        {staying && <Fact label={`of today’s regulars still coming after 12 weeks${before ? `, ${rangeText(before, shareFormat).toLowerCase()} without the change` : ''}`}>{rangeText(staying, shareFormat)}</Fact>}
+        {orders && <Fact label="change in orders a week">{countChange(orders.p10) === countChange(orders.p90) && !Math.round(orders.p50) ? 'No change' : rangeText(orders, countChange)}</Fact>}
+        {regulars && <Fact label="regulars still coming after 12 weeks, compared with changing nothing">{regularsText(regulars)}</Fact>}
         {lost && Math.round(lost.p90 / 100) > 0 && <Fact label="lost to selling out each week">{rangeText(lost, money)}</Fact>}
       </dl>
       {!orders && <p className="text-small text-ink-3">Orders and regulars are not available. The model needs order counts and at least 2 locations.</p>}
-      {r.regulars_estimate && <p>You have <b>{rangeText(r.regulars_estimate.estimated, countFormat()).toLowerCase()}</b> regulars. That is a rough guess: sales totals can’t show who came back.</p>}
+      {fewerButBigger(sales, orders) && <p className="text-small text-ink-3">Sales can go up while orders go down, because each order would bring in more.</p>}
 
       <section aria-labelledby="short">
         <h2 id="short" className="text-lead">In short</h2>
@@ -63,6 +63,7 @@ export function Results({ result: r }: { result: Result }) {
         <h2 id="trust" className="text-lead">How far to trust this</h2>
         <p className="mt-1">{accuracyText(r.calibration).join(' ')}</p>
         <p className="mt-1 text-ink-3">Based on {plural(r.calibration.data_stops_used, 'stop')} at {plural(r.calibration.data_locations_used, 'location')}{r.data_state === 'basic' && '. That is enough for a basic forecast, so ranges are wide'}. Run on {formatDate(todayIn(vendor!.timezone, new Date(r.created_at)), { month: 'long', day: 'numeric' })}, {plural(r.draws, 'time')} over {plural(r.weeks, 'week')}.</p>
+        {r.regulars_estimate && <p className="mt-1 text-ink-3">How many regulars you have is only a rough guess: {rangeText(r.regulars_estimate.estimated, countFormat()).toLowerCase()} people. Sales totals can’t show who came back, so don’t plan around that number.</p>}
         <Lines title="What it assumes" lines={r.assumptions} />
         <Lines title="What it can’t tell you" lines={r.limitations.map((l) => l.message)} />
       </section>
@@ -88,12 +89,12 @@ function Impact({ places, money, count }: { places: LocationEffect[]; money: For
     <section aria-labelledby="places">
       <h2 id="places" className="text-lead">Where the change comes from</h2>
       <table className="mt-1 w-full border-separate border-spacing-y-1.5 text-left">
-        <thead className="sr-only"><tr><th scope="col">Location</th><th scope="col">Chart</th><th scope="col">Change in weekly {rows[0]?.l.delta.revenue_cents ? 'sales' : 'orders'}</th></tr></thead>
+        <thead className="sr-only"><tr><th scope="col">Location</th><td aria-hidden /><th scope="col">Change in weekly {rows[0]?.l.delta.revenue_cents ? 'sales' : 'orders'}</th></tr></thead>
         <tbody>
           {rows.map(({ l, range, format }) => (
             <tr key={l.location_id}>
               <th scope="row" className="w-[36%] pr-3 leading-tight font-normal wrap-break-word">{l.name}<span className="sr-only">. {effectText(l.effect, range)}</span></th>
-              <td aria-hidden className="h-6"><span className="relative block h-5"><span className="absolute inset-y-0 left-1/2 w-px bg-line-2" />
+              <td aria-hidden className="h-6 w-[36%]"><span className="relative block h-5"><span className="absolute inset-y-0 left-1/2 w-px bg-line-2" />
                 <span className={`absolute top-1.25 h-2.5 rounded-[3px] ${range.p50 < 0 ? 'bg-ink-3' : 'bg-accent'}`} style={{ left: `${at(range.p10)}%`, width: `${Math.max(1, at(range.p90) - at(range.p10))}%` }} />
                 <span className="absolute top-0.5 -ml-0.5 h-4 w-0.75 rounded-xs bg-ink ring-[1.500px] ring-paper" style={{ left: `${at(range.p50)}%` }} /></span></td>
               <td className="num w-0 pl-3 text-right whitespace-nowrap"><ChangeRange range={range} format={format} /></td>

@@ -95,7 +95,7 @@ async function work(deps: AppDeps, job: JobRow) {
   }));
   const { ai_summaries } = await privacyOf(db, vendor.owner_id);
   const narrative = await writeNarrative(ai_summaries ? deps.llm : null, {
-    currency: vendor.currency, summary, delta: out.delta, baseline: out.baseline, scenario: out.scenario,
+    currency: vendor.currency, summary, delta: out.delta,
     by_location: byLocation.map((l) => ({
       name: l.name, revenue_cents: l.delta.revenue_cents, orders: l.delta.orders, effect: l.effect,
     })),

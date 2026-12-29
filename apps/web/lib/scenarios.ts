@@ -1,5 +1,5 @@
 // What-ifs: the words and formats behind plans and results. No UI here.
-import type { ModelStatus, Range, Result, Scenario, ScheduleSlot, Weekday } from '@regulars/contracts';
+import { regularsChange, type ModelStatus, type Range, type Result, type Scenario, type ScheduleSlot, type Weekday } from '@regulars/contracts';
 import { formatTime } from './dates.ts';
 import { formatCount, formatMoney } from './money.ts';
 import { plural } from './words.ts';
@@ -41,6 +41,15 @@ export function verdict({ p10, p90 }: Range, what: string): string {
   if (p90 <= 0) return `${what[0]!.toUpperCase()}${what.slice(1)} would likely go down.`;
   return `${what[0]!.toUpperCase()}${what.slice(1)} could go either way.`;
 }
+
+/** How many regulars a plan keeps, next to changing nothing. */
+export function regularsText(delta: Range): string {
+  const change = regularsChange(delta);
+  return change ? `${change.range[0]!.toUpperCase()}${change.range.slice(1)} in 100` : 'About the same';
+}
+
+/** Sales up on fewer orders looks like a mistake unless the page says how. */
+export const fewerButBigger = (sales: Range | null, orders: Range | null) => Boolean(sales && orders && sales.p50 > 0 && Math.round(orders.p50) < 0);
 
 /** A place whose range crosses zero only probably gains or loses. */
 export function effectText(effect: Result['by_location'][number]['effect'], change: Range | null) {

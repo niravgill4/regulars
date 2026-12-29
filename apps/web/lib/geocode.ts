@@ -15,4 +15,10 @@ export async function findAddress(text: string): Promise<Place[] | null> {
 }
 
 /** About a kilometre, for owners who would rather not store an exact spot. */
-export const roughly = (n: number) => Math.round(n * 100) / 100;
+const roughly = (n: number) => Math.round(n * 100) / 100;
+
+/** What is kept of where a location is. With a general area only, that is the rough point and never what was typed. */
+export function placeToKeep(address: string, spot: { lat: number; lng: number } | null, areaOnly: boolean) {
+  if (areaOnly) return { address: null, area_only: true, lat: spot && roughly(spot.lat), lng: spot && roughly(spot.lng) };
+  return { address: address.trim() || null, area_only: false, lat: spot?.lat ?? null, lng: spot?.lng ?? null };
+}

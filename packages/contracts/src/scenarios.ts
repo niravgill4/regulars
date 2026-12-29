@@ -108,7 +108,7 @@ export type WeeklyForecast = {
   /** Sales lost because the truck could not serve everyone. */
   unmet_revenue_cents: Range | null;
 };
-/** Share of today's regulars still coming after 4 and 12 weeks. 1 is the same number as today. */
+/** Regulars coming at least once in 4 weeks, after 4 and 12 weeks, as a share of today's. 1 is the same number as today. */
 export type Retention = { '4': Range | null; '12': Range | null };
 export type Forecast = { weekly: WeeklyForecast; retention: Retention };
 

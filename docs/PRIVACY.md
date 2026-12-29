@@ -16,8 +16,8 @@ Written 2026-12-29 for the app as its owner runs it: hosted on Vercel, for the o
 - Your what-if plans, their results, and how well the model did on your past weeks.
 - Card codes, only if you tick the box when you import (see below).
 
-A home address can be swapped for a general area: tick "Keep a general area only" on a location, and the point
-saved is within about a kilometer.
+A home address can be swapped for a general area: tick "Keep a general area only" on a location, and the app
+saves a point within about a kilometer. The address you typed is not saved.
 
 A sales file you import is read and not kept. Only the figures above come out of it.
 

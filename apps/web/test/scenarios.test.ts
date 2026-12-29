@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CalibrationSummary } from '@regulars/contracts';
-import { accuracyText, countFormat, effectText, errorsByChange, localTimes, missingText, moneyFormat, oftenText, rainOptions, rangeText, verdict } from '../lib/scenarios.ts';
+import { accuracyText, countFormat, effectText, errorsByChange, fewerButBigger, localTimes, missingText, moneyFormat, oftenText, rainOptions, rangeText, regularsText, verdict } from '../lib/scenarios.ts';
 
 describe('words', () => {
   test('server errors land on the change they are about', () => {
@@ -29,6 +29,15 @@ describe('results', () => {
     expect(verdict({ p10: -1, p50: 0, p90: 1 }, 'sales')).toBe('Sales could go either way.');
     expect(verdict({ p10: 1, p50: 2, p90: 3 }, 'sales')).toBe('Sales would likely go up.');
     expect(verdict({ p10: 0, p50: 0, p90: 0 }, 'sales')).toBe('This change makes no difference to sales.');
+  });
+  test('regulars are counted next to changing nothing', () => {
+    const say = (p10: number, p90: number) => regularsText({ p10, p50: (p10 + p90) / 2, p90 });
+    expect([say(-0.1, 0), say(0.001, 0.019), say(-0.03, 0.02), say(-0.051, -0.049), say(-0.004, 0.001)])
+      .toEqual(['0 to 10 fewer in 100', '0 to 2 more in 100', '3 fewer to 2 more in 100', 'About 5 fewer in 100', 'About the same']);
+  });
+  test('knows when sales rise on fewer orders', () => {
+    const up = { p10: -2457, p50: 20624, p90: 32350 }, down = { p10: -25, p50: -11, p90: -3 };
+    expect([fewerButBigger(up, down), fewerButBigger(down, down), fewerButBigger(up, up), fewerButBigger(up, null)]).toEqual([true, false, false, false]);
   });
   test('a place whose range crosses zero is only probably a gain', () => {
     expect(effectText('gains', { p10: -4, p50: 59, p90: 105 })).toBe('Probably gains');

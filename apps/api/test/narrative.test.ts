@@ -10,11 +10,9 @@ const input = (over: Partial<NarrativeInput> = {}): NarrativeInput => ({
   currency: 'USD',
   summary: ['Move Thursday from Pier 39 Taproom to Office Park, 11:30 to 14:00'],
   delta: {
-    revenue_cents: r(-18_000, -4_000, 6_000), stops: r(0, 0, 0), orders: r(-3, -1, 1), regular_visits: r(-3, -1, 1),
+    revenue_cents: r(-18_000, -4_000, 6_000), orders: r(-3, -1, 1),
     retention: { '4': r(-0.04, -0.02, 0), '12': r(-0.06, -0.03, 0.01) },
   },
-  baseline: { retention: { '4': r(0.9, 0.96, 1.02), '12': r(0.85, 0.94, 1.01) } },
-  scenario: { retention: { '4': r(0.86, 0.94, 1), '12': r(0.8, 0.91, 0.99) } },
   by_location: [
     { name: 'Office Park', revenue_cents: r(2_000, 9_000, 15_000), orders: r(1, 5, 9), effect: 'gains' },
     { name: 'Pier 39 Taproom', revenue_cents: r(-21_000, -13_000, -7_000), orders: r(-12, -8, -4), effect: 'loses' },
@@ -78,8 +76,7 @@ describe('template', () => {
     ['everything', input()],
     ['no sales figures', input({ delta: { ...input().delta, revenue_cents: null }, by_location: [] })],
     ['a single location', input({
-      delta: { ...input().delta, regular_visits: null, retention: { '4': null, '12': null } },
-      baseline: { retention: { '4': null, '12': null } }, scenario: { retention: { '4': null, '12': null } }, by_location: [],
+      delta: { ...input().delta, retention: { '4': null, '12': null } }, by_location: [],
     })],
     ['no accuracy record, normal confidence', input({
       confidence: { level: 'normal', reasons: [] },
@@ -98,6 +95,18 @@ describe('template', () => {
     const data = input({ by_location: [{ name: 'Office Park', revenue_cents: r(-400, 4_000, 10_500), orders: null, effect: 'gains' }] });
     expect(templateNarrative(data)).toContain('Office Park probably gains.');
     expect(templateNarrative(input())).toContain('Office Park gains.');
+  });
+
+  it('puts what happens to regulars next to changing nothing, not as a share near 100%', () => {
+    expect(templateNarrative(input())).toContain('After 12 weeks, 6 fewer to 1 more of every 100 regulars would still be coming than without the change, most likely 3 fewer.');
+    const none = input({ delta: { ...input().delta, retention: { '4': null, '12': r(-0.004, 0, 0.001) } } });
+    expect(templateNarrative(none)).toContain('about as many regulars would still be coming');
+  });
+
+  it('calls orders orders, and rounds both ends of a range alike', () => {
+    const text = templateNarrative(input({ delta: { ...input().delta, revenue_cents: r(-2_457, 20_624, 32_350), orders: r(-21.2, -11.2, -2.6) } }));
+    expect(text).toContain('Orders a week could change by \u221221 to \u22123, most likely \u221211.');
+    expect(text).not.toMatch(/visits/);
   });
 
   it('shows ranges, not single figures', () => {

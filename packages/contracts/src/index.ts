@@ -256,3 +256,4 @@ export type ApiError = {
 
 export * from './scenarios.ts';
 export * from './account.ts';
+export * from './regulars.ts';

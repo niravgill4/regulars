@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Stop } from '@regulars/contracts';
-import { averageOrder, axis, eightWeekPair, isWet, METRICS, percentChange, served, thisWeek, usualDays, weekdayOf, weeksOf } from '../lib/stats.ts';
+import { averageOrder, axis, eightWeekPair, heat, isWet, METRICS, percentChange, served, thisWeek, usualDays, weekdayOf, weeksOf } from '../lib/stats.ts';
 import { addDays } from '../lib/dates.ts';
 
 const TODAY = '2026-12-27'; // a Sunday
@@ -58,4 +58,18 @@ test('steady sales read as no change while this week is still running', () => {
   const { recent, before } = eightWeekPair(stops, weeksOf(stops, TODAY).at(-8)!, '2026-12-25');
   expect([recent.length, before.length]).toEqual([15, 15]);
   expect(percentChange(METRICS.total.of(recent), METRICS.total.of(before))).toBe(0);
+});
+
+test('every step of the orange scale can be read, and it only gets darker', () => {
+  const light = (color: string) => {
+    const [r, g, b] = (color === '#fff' ? [255, 255, 255] : color === 'var(--ink)' ? [0x15, 0x19, 0x1d] : color.match(/\d+/g)!.map(Number)).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let before = 1;
+  for (let i = 0; i <= 200; i++) {
+    const { background, color } = heat(i / 200), [a, b] = [light(background), light(color)];
+    expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), `${i / 200}`).toBeGreaterThanOrEqual(4.5);
+    expect(a).toBeLessThanOrEqual(before);
+    before = a;
+  }
 });

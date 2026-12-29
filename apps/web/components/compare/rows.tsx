@@ -2,7 +2,7 @@
 import type { Range, Result } from '@regulars/contracts';
 import { formatHours } from '@/lib/dates';
 import { changed, takesTurns, type Card } from '@/lib/planner';
-import { countFormat, moneyFormat, rainOptions, rangeText, shareFormat, WEEKDAY_NAMES, type Format } from '@/lib/scenarios';
+import { countFormat, moneyFormat, rainOptions, rangeText, regularsText, WEEKDAY_NAMES, type Format } from '@/lib/scenarios';
 import { usesFahrenheit } from '@/lib/words';
 import { ChangeRange } from '../amount-range';
 import { beats, lean } from '../planner/results';
@@ -78,7 +78,6 @@ export function useRows({ columns, newest, week }: Comparison): Group[] {
     });
   }
 
-  const share = (range: Range | null) => (range ? <span className="num">{rangeText(range, shareFormat)}</span> : quiet('Not available'));
   const rows: Row[] = [];
   const fact = (key: string, label: string, of: (r: Result, side: 'baseline' | 'scenario') => Range | null, format: Format) => {
     if (!any((r) => of(r, 'scenario'))) return;
@@ -89,7 +88,7 @@ export function useRows({ columns, newest, week }: Comparison): Group[] {
   fact('orders', 'Orders a week', (r, side) => r[side].weekly.orders, countFormat());
   fact('unmet', 'Lost to selling out each week', (r, side) => r[side].weekly.unmet_revenue_cents, money);
   for (const weeks of ['4', '12'] as const) {
-    if (any((r) => r.scenario.retention[weeks])) rows.push({ key: `stay-${weeks}`, label: `Today’s regulars still coming after ${weeks} weeks`, now: newest && share(newest.baseline.retention[weeks]), plans: each((r) => share(r.scenario.retention[weeks])) });
+    if (any((r) => r.delta.retention[weeks])) rows.push({ key: `stay-${weeks}`, label: `Regulars still coming after ${weeks} weeks, compared with changing nothing`, now: null, plans: each((r) => { const change = r.delta.retention[weeks]; return change ? <span className="num">{regularsText(change)}</span> : quiet('Not available'); }) });
   }
   if (newest) {
     rows.push({

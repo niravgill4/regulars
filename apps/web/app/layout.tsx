@@ -7,6 +7,7 @@ import { TipProvider } from '@/components/tip';
 import { ToastProvider } from '@/components/toast';
 
 export const metadata: Metadata = {
+  // Each page's own layout.tsx names it, so a tab and a screen reader can tell pages apart.
   title: { default: 'Regulars', template: '%s | Regulars' },
   description: 'See what a route change would do to your regulars before you make it.',
   appleWebApp: { capable: true, title: 'Regulars' },

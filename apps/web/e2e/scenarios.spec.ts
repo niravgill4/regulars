@@ -30,7 +30,12 @@ test('move a day, run it and read the results', async ({ page }) => {
   await expect(change(page).getByRole('img')).toBeVisible();
   await expect(page.getByText('off by about 12% on average')).toBeVisible();
   await expect(page.getByText('This is not financial, legal, or business advice.')).toBeVisible();
-  await expect(page.getByText('60 to 210')).toBeVisible();
+  await expect(page.getByText('only a rough guess: 60 to 210 people')).toBeVisible();
+  await expect(page.getByText('0 to 10 fewer in 100')).toBeVisible();
+  // A narrow column once lost its bars in Safari's engine, and the hidden chart column shifted what a screen reader said.
+  const impact = page.getByRole('region', { name: 'Where the change comes from' });
+  await expect(impact.getByRole('columnheader')).toHaveCount(2);
+  expect((await impact.locator('td[aria-hidden] > span').first().boundingBox())!.width).toBeGreaterThan(50);
   expect(server.sent.filter((s) => s.path.endsWith('/run'))).toHaveLength(1);
   await expect(page.getByRole('region', { name: 'Saved plans' }).getByRole('button', { name: /Office Park.*−\$180 to \+\$60/ })).toBeVisible();
 });
@@ -151,6 +156,7 @@ test('the map: pick a location, choose the weeks, play them back', async ({ page
   const time = page.getByRole('region', { name: 'Timeline' });
   await time.getByRole('radio', { name: '4 weeks' }).check();
   await expect(time.getByText(/^\$[\d,]+, [78] stops$/)).toBeVisible();
+  await expect(time.getByText(/^\w+ \d+ to today$/)).toBeVisible();
   await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: /Office Park/ }).last().click();
   const panel = page.getByRole('region', { name: 'Office Park' });
   await expect(panel.getByRole('heading', { name: 'Every stop' })).toBeVisible();
@@ -181,6 +187,7 @@ test('compare plans side by side: what differs, which leads, swap one and run on
   await expect(await answer(page, 'Thursday', PLANS.sunday, isMobile)).toContainText('Same as now');
   await expect(await answer(page, 'Prices', PLANS.thursday, isMobile)).toContainText('Up 10%');
   await expect(page.getByText('This is not financial, legal, or business advice.')).toBeVisible();
+  await expect(await answer(page, 'Regulars still coming after 12 weeks, compared with changing nothing', PLANS.sunday, isMobile)).toContainText('0 to 10 fewer in 100');
   await expect(page.getByText('run at different times')).toHaveCount(0);
 
   // Three at most. Taking one out makes room, and the choice survives a reload.
