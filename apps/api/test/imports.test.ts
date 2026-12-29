@@ -133,6 +133,25 @@ describe('importing the owner’s own log', () => {
   });
 });
 
+describe('importing POS exports', () => {
+  test.each(['square', 'toast', 'clover', 'sumup'])('the %s export imports correctly, and nothing is added twice', async (format) => {
+    const t = await world();
+    const content = readFileSync(new URL(`../../../packages/importers/test/fixtures/${format}.csv`, import.meta.url), 'utf8');
+    const seen = (await t.preview({ content })).body;
+    expect(seen.format).toBe(format);
+    // Every name and every day the file leaves open is put at the one location.
+    const places = Object.fromEntries(seen.places.map((p: any) => [p.tag, t.location.id]));
+    const dates = (await t.preview({ content, places })).body.days.map((d: any) => d.date);
+    const choices = { places, days: Object.fromEntries(dates.map((d: string) => [d, t.location.id])) };
+    const first = (await t.commit({ content, ...choices })).body;
+    expect(first.created).toBeGreaterThan(0);
+    expect(first).toMatchObject({ rows: { bad: 0 }, stops: { needs_location: 0, different: 0 } });
+    expect((await t.logged()).total).toBe(first.created);
+    expect((await t.commit({ content, ...choices })).body).toMatchObject({ created: 0, stops: { already_logged: first.created } });
+    expect((await t.logged()).total).toBe(first.created);
+  });
+});
+
 describe('weather', () => {
   test('is filled in after the import, not while the owner waits', async () => {
     let release!: () => void;
