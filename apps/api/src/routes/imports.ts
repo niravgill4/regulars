@@ -8,6 +8,7 @@ import { groupStops, readExport, UnreadableFile, type Reading, type StopGroup } 
 import type { Db } from '../db/client.ts';
 import { locations, stops, trucks, vendors, visits } from '../db/schema.ts';
 import { HttpError, invalid, parse } from '../lib/errors.ts';
+import { UNTYPED_CARD } from '../lib/cards.ts';
 import { hashCreate } from '../lib/records.ts';
 import { todayIn, utcOffset } from '../lib/time.ts';
 import { lookupWeather } from '../weather/service.ts';
@@ -111,7 +112,9 @@ export function importRoutes(deps: AppDeps) {
         cardRows.push({
           id: idFrom(stopId, sale.ref), vendor_id: vendor.id, stop_id: stopId, amount_cents: sale.cents,
           // Scrambled per vendor, so the same card cannot be followed from one business to another.
-          customer_key: createHmac('sha256', deps.cardKey).update(`${vendor.id}\n${sale.card}`).digest('hex'),
+          // A code made from the digits alone is marked: more different cards share it.
+          customer_key: (sale.card.startsWith(':') ? UNTYPED_CARD : '')
+            + createHmac('sha256', deps.cardKey).update(`${vendor.id}\n${sale.card}`).digest('hex'),
           timestamp: `${sale.date}T${time}:00${utcOffset(vendor.timezone, sale.date, time)}`,
         });
       }

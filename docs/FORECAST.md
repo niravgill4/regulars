@@ -15,6 +15,7 @@ JSON in on stdin, JSON out on stdout: `uv run python -m regulars_forecast`.
 | `{"command":"calibrate","history":H,"as_of":"2026-12-28","seed":7,"draws":500}` | data state, calibration record, limitations, assumptions, parameter ranges, `parameter_draws` |
 | `{"command":"forecast","history":H,"calibration":<the above>,"weeks":12,"as_of":"2026-12-28"}` | P10/P50/P90 weekly sales, stops, orders, retention at 4 and 12 weeks, by group and location |
 | `{"command":"plan","history":H,"changes":[...],"as_of":"2026-12-28"}` | the weekly pattern, what Learning still needs, simple averages; with `changes`, the pattern afterwards. Fits nothing |
+| `plan` with `"card_visits":[{"stop_id","cards":[...]}]` and `"untyped_cards":[...]` | also `card_regulars` (below) |
 | `{"command":"scenario","history":H,"calibration":C,"changes":[...],"weeks":12,"as_of":"2026-12-28"}` | baseline, scenario and paired differences, by location, confidence, assumptions |
 
 `H` is `{"locations":[{id,type,name}],"trucks":[{id,capacity_per_hour}],"stops":[...]}`. Stops use the
@@ -99,3 +100,23 @@ random numbers, so a scenario with no changes equals the baseline exactly.
 ## Left for later
 - The `regulars` table: nothing fills it. The one headcount figure is read from the calibration record.
 - A weather forecast, when there is one, goes in `Plan.forecast_precip_mm`.
+
+## Card visits
+
+`cards.py`. Regulars and repeat visits measured from the card codes an owner chose to keep. It is apart from the choice model: nothing is fitted to it and no forecast changes. The API sends each code as a number that means nothing outside that request.
+
+**The problem.** A code is a card type and 4 digits. Each type has only 10,000, so different people share codes, and passers-by who share one look like a regular. In a made-up town with 150 regulars and 90 one-time customers a day, counting codes gives about 200.
+
+**The correction.** People land on codes at random, so how many codes are in use says how many people there are and how often codes are shared. From that, and the codes seen on exactly one and two days, come the number of people who came once and twice. The rest came 3 or more times: the regulars.
+
+**What is assumed** (`priors.yaml`, `cards`), because the data can't show it:
+- The mix of card types. It isn't stored, so each draw takes a usual one. Codes with no type are marked and get their own 10,000.
+- People who use two cards, and cards two people use: the number of people is multiplied by 0.9 to 1.2.
+- Customers without a code come back somewhere between never and as often as card payers. This is the whole gap between `paying_by_card` and `all_customers`.
+
+**When there is no figure:** still learning; under 80% of the stops in the last 8 weeks have codes, or under 8 stops, or under 200 card sales; or so many codes are shared that the range would be wider than it is useful.
+
+**How well it does,** on made-up towns where the truth is known (`tests/test_cards.py`): the P10 to P90 range held the true number of card-paying regulars in at least 15 of every 20, and the middle value was within 15% of it. That tests the arithmetic on towns that follow its assumptions. No real card data has been seen.
+
+**Not modelled:** regulars who tend to come on the same day, households sharing a card, and a change over time in how many people pay by card (which the change figure can't tell apart from regulars coming or going among card payers).
+

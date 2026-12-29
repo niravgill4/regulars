@@ -141,6 +141,34 @@ export type CalibrationSummary = {
 /** One rough, wide figure for how many people the regulars are. Always label it a guess. */
 export type RegularsEstimate = { estimated: Range; is_guess: true };
 
+/**
+ * Repeat visits and regulars measured from card codes over the 8 weeks to the latest stop.
+ * A regular here came on 3 or more different days. `not_enough` says why there is no figure.
+ */
+export type CardRegulars =
+  | { status: 'not_enough'; reason: string }
+  | {
+    status: 'ok';
+    from: string;
+    to: string;
+    stops: number;
+    stops_with_cards: number;
+    card_sales: number;
+    /** Share of orders that carry a card code. Null when no order counts were logged. */
+    card_share: number | null;
+    /** Regulars among people who pay with a card that has a code. */
+    paying_by_card: Range;
+    /** All regulars, allowing for those who pay another way. Null when too few sales carry a code. */
+    all_customers: Range | null;
+    /** Share of card visits by someone who had already come in these weeks, 0 to 1. */
+    repeat_visit_share: Range;
+    /** How often each card-paying regular comes. Null when there are very few of them. */
+    visits_per_4_weeks: Range | null;
+    /** Card-paying regulars against the 8 weeks before: -0.1 is 10% fewer. Null without 16 weeks of card codes. */
+    change: Range | null;
+    assumptions: string[];
+  };
+
 export type Narrative = { text: string; source: 'llm' | 'template' };
 
 export type Result = {
@@ -186,6 +214,8 @@ export type ModelStatus = {
   calibration: CalibrationSummary | null;
   regulars_estimate: RegularsEstimate | null;
   came_last_4_weeks: Range | null;
+  /** Null when no card visits are kept. Measured, so prefer it over regulars_estimate when `ok`. */
+  card_regulars: CardRegulars | null;
   limitations: Limitation[];
   assumptions: string[];
   simple_averages: {

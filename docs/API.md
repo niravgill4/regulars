@@ -48,7 +48,7 @@ Types: `packages/contracts/src/scenarios.ts`. All paths below start with `/api/v
 
 | Method and path | Send | Success | Does |
 |---|---|---|---|
-| GET `/model` | | 200 `ModelStatus` | What the model knows now. Starts nothing |
+| GET `/model` | | 200 `ModelStatus` | What the model knows now, and regulars measured from card codes. Starts nothing |
 | POST `/model/refresh` | `{ "id" }` | 202 `Run`, or 200 when already up to date | Calibrate on the current stops, in the background |
 | GET `/schedule` | | 200 `Schedule` | The weekly pattern forecasts carry forward. The builder starts from this |
 | POST `/scenarios/preview` | `{ "changes" }` | 200 `ScenarioPreview` | Checks the changes and puts them in plain words. Saves nothing |
@@ -103,8 +103,30 @@ A change that does not fit the current schedule (dropping a stop that isn't ther
 - `null` means not available (no order counts, or only one location). It does not mean zero.
 - `delta` is what changes against today's schedule, per average week. Money is cents.
 - There are no customer groups. `regulars_estimate` is one rough figure and must be labelled a guess.
+- When `card_regulars` is `ok`, show it in place of that guess. See "Regulars from card codes".
 - Show `calibration`, `confidence.reasons`, `assumptions` and `disclaimer` on every result.
 - `stale_message`, when set, is the banner of 6.3.
+
+### Regulars from card codes
+
+`ModelStatus.card_regulars` (type `CardRegulars`). It covers the 8 weeks from `from` to `to`, ending at the latest stop.
+
+- `null`: no card visits are kept. Show `regulars_estimate` as before.
+- `{ "status": "not_enough", "reason" }`: codes are kept but can't support a figure. `reason` is written for the owner. Keep showing `regulars_estimate`.
+- `{ "status": "ok", … }`: the fields below. Ranges are `{ p10, p50, p90 }`.
+
+| Field | What it is |
+|---|---|
+| `all_customers` | Regulars among all customers. Wide, because people who pay another way can't be seen. `null` when under 1 in 5 sales carries a code |
+| `paying_by_card` | Regulars among people whose card has a code. The better measured figure |
+| `repeat_visit_share` | Share of card visits (0 to 1) by someone who had already come in these weeks |
+| `visits_per_4_weeks` | How often each card-paying regular comes. `null` when there are very few |
+| `change` | Card-paying regulars against the 8 weeks before (`-0.1` is 10% fewer). `null` without 16 weeks of codes |
+| `card_share` | Share of orders carrying a code (0 to 1). `null` without order counts |
+| `stops`, `stops_with_cards`, `card_sales` | What the figures rest on |
+| `assumptions` | Show these with the figures |
+
+A regular here came on 3 or more different days in the 8 weeks. `regulars_estimate` counts everyone behind the orders, so don't compare the two or show one as a change from the other. If `all_customers` is `null`, label `paying_by_card` as card payers only.
 
 ## Rules the web app can rely on
 - The client picks every `id` (a UUID). Sending the same create again returns 200 and changes nothing, so an offline queue can resend. The same id with other content, or from another owner, is 409 `id_conflict`.

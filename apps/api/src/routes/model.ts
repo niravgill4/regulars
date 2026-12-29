@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { runRequest, type ModelStatus, type Run, type Schedule } from '@regulars/contracts';
 import { calibrationRecords, jobs } from '../db/schema.ts';
 import { engineHistory, historyHash } from '../engine/history.ts';
+import { engineCards } from '../lib/cards.ts';
 import { parse } from '../lib/errors.ts';
 import { idConflict } from '../lib/records.ts';
 import { todayIn } from '../lib/time.ts';
@@ -16,17 +17,19 @@ import { body, requireVendor, type AppDeps } from './context.ts';
 export function modelRoutes(deps: AppDeps) {
   const { db, now } = deps;
 
-  async function status(vendor: Awaited<ReturnType<typeof requireVendor>>) {
+  /** withCards also measures regulars from any card visits kept. Nothing from that is stored. */
+  async function status(vendor: Awaited<ReturnType<typeof requireVendor>>, { withCards = false } = {}) {
     const today = todayIn(vendor.timezone, now());
     const history = await engineHistory(db, vendor.id, today);
-    const plan = await askEngine(deps, { command: 'plan', history, as_of: today });
+    const cards = withCards ? await engineCards(db, vendor.id, history.stops.at(-1)?.date ?? today) : undefined;
+    const plan = await askEngine(deps, { command: 'plan', history, as_of: today, ...cards });
     return { history, plan, current: await findCalibration(deps, vendor.id, historyHash(history)) };
   }
 
   return new Hono()
     .get('/model', async (c) => {
       const vendor = await requireVendor(db, c);
-      const { plan, current } = await status(vendor);
+      const { plan, current } = await status(vendor, { withCards: true });
       const record = current ?? (await db.select().from(calibrationRecords)
         .where(eq(calibrationRecords.vendor_id, vendor.id)).orderBy(desc(calibrationRecords.seq)).limit(1))[0];
       const output = record?.engine_output as any;
@@ -44,6 +47,7 @@ export function modelRoutes(deps: AppDeps) {
         calibration: fitted ? { ...toCalibration(record!), status: plan.stale ? 'stale' : fitted.data_state } : null,
         regulars_estimate: fitted?.regulars ? { estimated: fitted.regulars.estimated, is_guess: true } : null,
         came_last_4_weeks: fitted?.regulars?.came_last_4_weeks ?? null,
+        card_regulars: plan.card_regulars ?? null,
         limitations: fitted ? limitations(fitted.limitations) : [],
         assumptions: fitted?.assumptions ?? [],
         simple_averages: averages,

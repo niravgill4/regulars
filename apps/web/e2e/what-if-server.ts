@@ -68,7 +68,7 @@ export async function whatIf(page: Page, start: Partial<WhatIf> = {}): Promise<W
     if (path === '/schedule') return send({ slots, missing: { weeks: 0, stops: 0 } });
     if (path === '/model') {
       return send({ data_state: 'basic', missing: { weeks: 0, stops: 0 }, stale: false, stale_message: null, up_to_date: true, calibration, regulars_estimate: { estimated: r(60, 110, 210), is_guess: true },
-        came_last_4_weeks: null, limitations: [], assumptions: [], simple_averages: { stops: 24, revenue_per_stop_cents: 90000, orders_per_stop: 70 }, run: null, ...state.model } satisfies ModelStatus);
+        came_last_4_weeks: null, card_regulars: null, limitations: [], assumptions: [], simple_averages: { stops: 24, revenue_per_stop_cents: 90000, orders_per_stop: 70 }, run: null, ...state.model } satisfies ModelStatus);
     }
     if (path === '/model/refresh') return send(run('queued', 'Reading your newest stops.'), 202);
     if (path === '/scenarios/preview') return send({ summary: body!.changes.map(say), slots, confidence: { level: 'low', reasons: ['Office Park has too few stops to know well.'] }, missing: { weeks: 0, stops: 0 } });

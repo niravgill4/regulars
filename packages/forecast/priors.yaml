@@ -73,3 +73,22 @@ cancellations:
   weather_prior: [1.0, 2.0]         # Beta prior for cancelling on a heavy-rain day
   location_shrinkage_stops: 10
   base_prior: [0.5, 10.0]           # Beta prior for any other cancellation
+
+# Regulars measured from card codes (cards.py). These are assumptions, not measurements.
+cards:
+  window_weeks: 8                  # a regular came on 3 or more different days in this many weeks
+  draws: 1000
+  # A code is a card type and 4 digits, so each type has 10,000 of its own and busier types are
+  # shared more. The owner's mix of types isn't stored, so each draw takes a usual one: the
+  # commonest type's share, then the second's share of what is left, the rest being a third.
+  largest_card_type: [0.45, 0.75]
+  second_of_the_rest: [0.6, 1.0]
+  people_per_card: [0.9, 1.2]      # people who use two cards, and cards two people use
+  min_stops: 8                     # stops with card codes in the window
+  min_coverage: 0.8                # share of the window's stops that have card codes
+  min_coverage_to_compare: 0.9     # for both windows before a change is shown
+  min_card_sales: 200
+  min_card_share: 0.2              # below this, nothing is said about customers without a code
+  max_codes_used: 0.5              # of the 10,000 per card type, averaged over types
+  widest_extra: 30                 # no figure when p90 is over twice p10 plus this many people
+  min_regulars_to_describe: 20     # fewer than this and no visits-each or change figure

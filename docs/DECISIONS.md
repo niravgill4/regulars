@@ -36,7 +36,10 @@ Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
 - The code is HMAC-SHA256 of vendor, card type and last 4 digits, with a secret kept outside the database (`CARD_KEY` on the web, `data/card-key` locally). Last-4 digits are only 10,000 values, so a plain salted hash in the same database could be reversed.
 - No names, phones, emails or longer card numbers are stored.
 - **The count is rough.** Different people can share a card type and last 4 digits, and one person with two cards counts twice.
-- Deleting a stop, or the vendor, deletes its codes. Nothing reads them yet.
+- Deleting a stop, or the vendor, deletes its codes. Only the card figures of `FORECAST.md` read them.
+- A code from a file with no card type starts with `last4:`, because more different cards share it. Codes kept before this was added are not marked and are taken to have a type.
+- **A regular, from card codes,** is someone who came on 3 or more different days in 8 weeks. The rough guess counts everyone behind the orders, so the two are different figures and are reported side by side.
+- **Card figures are worked out when asked for and never stored,** so deleting card visits removes them at once. They do not change the fit or any forecast.
 - Which exports carry the digits: Square ("PAN Suffix") and SumUp are guessed from memory. Toast's order export has none.
 
 ## Still open for sign-in

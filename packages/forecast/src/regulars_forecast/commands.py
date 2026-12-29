@@ -2,6 +2,7 @@
 from datetime import date
 
 from .calibration import Calibration, calibrate, forecast
+from .cards import card_regulars
 from .data import History
 from .errors import InvalidChange, InvalidRequest, NotEnoughData
 from .scenario import plan_status, run_scenario
@@ -21,7 +22,11 @@ def handle(request: dict) -> dict:
     history = History.from_dict(request.get("history") or {})
     if command == "plan":
         as_of = date.fromisoformat(request["as_of"]) if request.get("as_of") else date.today()
-        return plan_status(history, as_of=as_of, changes=request.get("changes"))
+        out = plan_status(history, as_of=as_of, changes=request.get("changes"))
+        if request.get("card_visits") is not None:
+            out["card_regulars"] = card_regulars(history.up_to(as_of), request["card_visits"], out["learning"],
+                                                 request.get("untyped_cards") or [])
+        return out
     if command == "calibrate":
         as_of = date.fromisoformat(request["as_of"]) if request.get("as_of") else date.today()
         return calibrate(history, as_of=as_of, seed=_whole(request, "seed", 0, 0, 2**31 - 1),
