@@ -55,3 +55,13 @@ Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
 - **Sign-in:** build it now, alongside Phase 2.
 - **Phase 5:** call the LLM directly for personas and summaries, not through MiroFish. MiroFish's HTTP API has no call that turns aggregated numbers into either. It stays a submodule but is not part of the running app, so no Zep key is needed. Row 4 above still applies: the same OpenAI-compatible settings.
 - **Counting regulars:** one rough, wide figure marked as a guess, with no customer groups. Sales imports will also read hashed card digits, to measure repeat visits later (Phase 6).
+
+## Desktop redesign, 2026-12-29
+Decided by the owner: a desktop web app first, in the look shown on 2026-12-29 (map, planner, analytics, new logo).
+
+Chosen while building it:
+- **Map:** MapLibre GL with OpenFreeMap's vector tiles. No key and no account. The style is our own (`apps/web/components/map/style.ts`). The browser asks `tiles.openfreemap.org` for the area on screen, so that server can see roughly where the owner works. To change provider, change the tile address; any OpenMapTiles server fits.
+- **Light only.** The approved look has no dark version, and a half-designed one is worse than none.
+- **A plan is never overwritten once it has run.** Changing it makes a new plan and keeps the old result.
+- **The model's test weeks** end on the weekday of the last logged stop, so they are not always Monday to Sunday. Analytics says so when they differ.
+- **Web app and engine go out together.** The engine's new fields are read by the new screens.

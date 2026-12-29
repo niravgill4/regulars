@@ -112,3 +112,16 @@ Backtest, seed 7, last 8 weeks held out:
 - Checked on made-up towns only. No real card export and no real owner data.
 - No screen shows the new figures yet: they wait for the redesign (`API.md`, "Regulars from card codes").
 
+## Desktop redesign, 2026-12-29
+| Part | Model |
+|---|---|
+| Design, map, planner, analytics, every other screen, browser tests | Claude Opus 5.6, medium effort |
+| Weekly figures, distributions and per-day results from the engine and API | Claude Sonnet 5.6 (subagent) |
+
+- The owner approved the look. It replaces the colors, type and layout of Part 7. The words, ranges and accessibility rules of the brief stay.
+- The first screen is now the map. Stops became Sales, and what-ifs became the Planner. The old addresses are gone.
+- The card estimate from PR 8 is shown in Analytics, beside the rough guess.
+- Not checked: the live OpenFreeMap server (blocked by the build machine's network). The map was tried with the same tile layout filled from OpenStreetMap data, and tests use made-up tiles.
+- Not checked: a real phone, Safari or Firefox. Browser tests run in Chromium at phone and desktop sizes.
+- Left out: a dark version, and copying a plan (changing a finished plan already makes a new one).
+- Results stored before this change have no likelihood curve until they are run again. The model refits once by itself.

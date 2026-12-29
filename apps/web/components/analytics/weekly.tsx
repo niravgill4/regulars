@@ -51,7 +51,7 @@ export function Weekly({ weeks, stops, label, of, format, model, open }: {
             )}
             {points.slice(1).map((p, n) => { const from = points[n]!, gap = p.i - from.i > 1; return <path key={p.i} d={`M${x(from.i)} ${y(from.v)}L${x(p.i)} ${y(p.v)}`} stroke={gap ? '#aeb5b8' : 'var(--ink)'} strokeWidth={gap ? 1.5 : 2.5} strokeDasharray={gap ? '4 4' : undefined} strokeLinecap="round" />; })}
             {points.map(({ i, v }) => { const partly = open && i === weeks.length - 1; return <circle key={i} cx={x(i)} cy={y(v)} r={partly ? 5 : slot < 12 ? 2.5 : 3.5} fill={partly ? '#fff' : 'var(--ink)'} stroke="var(--ink)" strokeWidth={slot < 12 ? 1 : 2} />; })}
-            {[...weeks, ...next.map((n) => n.week)].map((w, i) => i % every === 0 && <text key={w} x={x(i)} y={H - 4} textAnchor="middle">{short(w)}</text>)}
+            {[...weeks, ...next.map((n) => n.week)].map((w, i) => i % every === 0 && x(i) + 24 <= width && <text key={w} x={x(i)} y={H - 4} textAnchor="middle">{short(w)}</text>)}
             {weeks.map((w, i) => {
               const v = values[i]!, r = past.get(w);
               return <rect key={w} x={x(i) - slot / 2} width={slot} height={BASE} fill="transparent" {...tip([`Week of ${short(w)}: ${v === null ? 'no stops' : format(v)}${open && i === weeks.length - 1 && v !== null ? ' so far' : ''}`, r && tried(r)].filter(Boolean).join('\n'))} />;
@@ -65,7 +65,7 @@ export function Weekly({ weeks, stops, label, of, format, model, open }: {
         {tested.length > 1 && <Key className="h-3 bg-range">What the model expected</Key>}
         {ahead.length > 1 && <Key className="h-3 bg-accent/20">Forecast range, if nothing changes</Key>}
         {shifted && <span>The model’s test weeks don’t start on a Monday, so they can differ a little from yours.</span>}
-        {values.includes(null) && <span>Dashed gray lines skip weeks without a stop.</span>}
+        {points.slice(1).some((p, n) => p.i - points[n]!.i > 1) && <span>Dashed gray lines skip weeks without a stop.</span>}
       </figcaption>
       <details className="mt-1">
         <summary className="flex min-h-11 w-fit items-center text-small font-bold hover:underline md:min-h-8">See the figures</summary>

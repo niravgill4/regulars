@@ -16,7 +16,7 @@ import { Side } from './side';
 import { StopSheet } from './stop-sheet';
 import { usePlanner } from './use-planner';
 
-const PADDING = { top: 10, right: 20, bottom: 30, left: 20 };
+const PADDING = { top: 56, right: 20, bottom: 56, left: 20 };
 
 /** Try a different week on the board, then see what it could do. Always starts from today's schedule. */
 export function PlannerPage() {
