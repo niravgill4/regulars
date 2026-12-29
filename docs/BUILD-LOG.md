@@ -91,3 +91,13 @@ Backtest, seed 7, last 8 weeks held out:
   - `change_menu` and per-item prices are refused: the records hold no menu.
   - A moved stop never draws less at a place the truck already serves than that place draws now.
 - Left for later: the scenario builder and results screens (their own thread), comparing scenarios (Phase 7), notifications (V2).
+
+## Hosting, 2026-12-29
+| Part | Model |
+|---|---|
+| Postgres, sign-in for the owner only, Vercel setup, and bringing the what-if work over | Claude Sonnet 5.6, high effort |
+
+- Checked against a local Postgres server with a production build and the engine as a web service: six identical creates made one scenario, six runs sent together made one run, four model refreshes made one job, and the run finished and gave a result.
+- Not checked: Vercel itself (including how it builds the two services), Neon, Resend, a real language model.
+- One import screen test failed once in a full browser run and passed when run again.
+- No independent code review yet.
