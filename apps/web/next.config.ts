@@ -1,4 +1,13 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import type { NextConfig } from 'next';
+
+// The map draws in a worker that has to be a plain file at the app's own address.
+const from = dirname(createRequire(import.meta.url).resolve('maplibre-gl/package.json')) + '/dist';
+const to = join(import.meta.dirname, 'public/map');
+mkdirSync(to, { recursive: true });
+copyFileSync(join(from, 'maplibre-gl-worker.mjs'), join(to, 'maplibre-gl-worker.mjs'));
 
 // The browser only ever talks to the web app's own address, so the sign-in cookie belongs to one origin.
 // On your own computer /api is passed on to the API process. On Vercel app/api serves it.

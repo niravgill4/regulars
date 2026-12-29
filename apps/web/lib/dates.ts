@@ -12,6 +12,16 @@ export const formatDate = (date: string, options: Intl.DateTimeFormatOptions = {
   new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(at(date));
 export const formatTime = (time: string) =>
   new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.parse(`2000-01-01T${time}Z`));
+/** "5 to 9 PM", or "17:00 to 21:00" where people use the 24-hour clock. */
+export function formatHours(start: string, end: string) {
+  const one = (time: string) => {
+    const twelve = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
+    const at = Date.parse(`2000-01-01T${time}Z`);
+    return twelve && time.endsWith(':00') ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(at) : formatTime(time);
+  };
+  const [a, b] = [one(start), one(end)], half = a.match(/\s?[AP]M$/i)?.[0];
+  return `${half && b.endsWith(half) ? a.slice(0, -half.length) : a} to ${b}`;
+}
 
 /** "Today", "Yesterday" or the date, with the year when it is not this one. */
 export function relativeDate(date: string, today: string) {

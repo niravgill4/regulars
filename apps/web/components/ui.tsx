@@ -4,19 +4,21 @@ import { useId } from 'react';
 import { stroke } from '@regulars/design';
 
 const look = {
-  primary: 'bg-accent text-on-accent font-bold active:opacity-90',
-  quiet: 'border border-ink-2 font-bold active:bg-wash',
-  text: 'font-bold underline decoration-1 underline-offset-4 active:bg-wash',
+  primary: 'bg-ink px-4 font-bold text-paper hover:bg-rail-on',
+  quiet: 'border border-line-2 bg-paper px-4 font-bold hover:bg-wash',
+  text: 'font-bold underline decoration-1 underline-offset-4 hover:decoration-2',
 };
+/** On a phone everything you press is at least 44px high. A mouse needs less. */
+export const press = 'min-h-11 md:min-h-10';
 export const buttonClass = (kind: keyof typeof look = 'primary', wide = false) =>
-  `inline-flex min-h-13 items-center justify-center gap-2 rounded-card text-body disabled:opacity-50 ${kind === 'text' ? '' : 'px-5'} ${look[kind]} ${wide ? 'w-full' : ''}`;
+  `inline-flex ${press} items-center justify-center gap-2 rounded-input text-body whitespace-nowrap disabled:opacity-45 ${look[kind]} ${wide ? 'w-full' : ''}`;
 
 export function Button({ kind = 'primary', wide, className = '', ...props }: React.ComponentProps<'button'> & { kind?: keyof typeof look; wide?: boolean }) {
   return <button type="button" {...props} className={`${buttonClass(kind, wide)} ${className}`} />;
 }
 
 export const FieldError = ({ id, children }: { id?: string; children: React.ReactNode }) => (
-  <p id={id} role="alert" className="mt-2 flex gap-2 text-small font-bold"><CircleAlert aria-hidden size={20} strokeWidth={stroke} className="mt-px shrink-0" />{children}</p>
+  <p id={id} role="alert" className="mt-2 flex gap-2 text-small font-bold"><CircleAlert aria-hidden size={18} strokeWidth={stroke} className="shrink-0" />{children}</p>
 );
 
 type FieldProps = { label: string; hint?: React.ReactNode; error?: string; children: (props: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => React.ReactNode };
@@ -25,26 +27,28 @@ export function Field({ label, hint, error, children }: FieldProps) {
   const about = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block font-bold">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block font-bold">{label}</label>
       {children({ id, 'aria-describedby': about, ...(error ? { 'aria-invalid': true as const } : {}) })}
-      {hint && <p id={`${id}-hint`} className="mt-2 text-small text-ink-2">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="mt-1.5 text-small text-ink-3">{hint}</p>}
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }
 
-/** One choice from a few. Real radio buttons, so arrow keys and screen readers work. */
+type Option<T> = { value: T; label: string };
+
+/** One choice from a few in a form. Real radio buttons, so arrow keys and screen readers work. */
 export function Chips<T extends string>({ legend, options, value, onChange, error, extra }: {
-  legend: string; options: { value: T; label: string }[]; value: T | null; onChange: (value: T) => void; error?: string; extra?: React.ReactNode;
+  legend: string; options: Option<T>[]; value: T | null; onChange: (value: T) => void; error?: string; extra?: React.ReactNode;
 }) {
   const name = useId();
   return (
     <fieldset aria-describedby={error ? `${name}-error` : undefined}>
-      <legend className="mb-2 font-bold">{legend}</legend>
+      <legend className="mb-1.5 font-bold">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <label key={o.value} className="relative flex min-h-12 cursor-pointer items-center rounded-pill border border-ink-2 px-4 text-left leading-tight has-checked:border-ink has-checked:bg-ink has-checked:font-bold has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent dark:has-focus-visible:outline-loss">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 cursor-pointer appearance-none rounded-pill focus-visible:outline-none" />
+          <label key={o.value} className={`relative flex ${press} cursor-pointer items-center rounded-input border border-line-2 px-3.5 text-left leading-tight font-medium hover:bg-wash has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent`}>
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 cursor-pointer appearance-none rounded-input focus-visible:outline-none" />
             {o.label}
           </label>
         ))}
@@ -55,13 +59,28 @@ export function Chips<T extends string>({ legend, options, value, onChange, erro
   );
 }
 
+/** One choice from a few that changes what a page shows. Scrolls sideways when it doesn't fit. */
+export function Segments<T extends string>({ label, options, value, onChange, small = false }: { label: string; options: Option<T>[]; value: T | null; onChange: (value: T) => void; small?: boolean }) {
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-0.5 overflow-x-auto">
+      {options.map((o) => (
+        <label key={o.value} className={`relative flex min-h-11 shrink-0 cursor-pointer items-center rounded-[7px] font-medium whitespace-nowrap text-ink-2 hover:bg-wash has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent ${small ? 'px-2.5 text-small md:min-h-7' : 'px-3 md:min-h-9'}`}>
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none" />
+          {o.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-12 items-center justify-between gap-4 font-bold">
+    <label className="flex min-h-11 items-center justify-between gap-4 font-bold">
       {label}
-      <span className="relative inline-flex h-8 w-14 shrink-0 items-center rounded-pill border border-ink-2 bg-range has-checked:border-ink has-checked:bg-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent dark:has-focus-visible:outline-loss">
+      <span className="relative inline-flex h-6.5 w-11 shrink-0 items-center rounded-pill bg-ink-3 has-checked:bg-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
         <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none" />
-        <span aria-hidden className="pointer-events-none ml-1 size-6 rounded-pill border border-ink-2 bg-paper transition-transform duration-200 peer-checked:translate-x-5.5" />
+        <span aria-hidden className="pointer-events-none ml-0.75 size-5 rounded-pill bg-paper transition-transform duration-150 peer-checked:translate-x-4.5" />
       </span>
     </label>
   );
@@ -70,10 +89,10 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
 /** Something the owner should know about, with what to do next. */
 export function Notice({ title, children, actions }: { title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section role="status" className="rise rounded-card border border-ink-2 p-4">
+    <section role="status" className="rise rounded-card bg-note px-4 py-3.5 text-note-ink">
       <p className="font-bold">{title}</p>
-      {children && <div className="mt-1 text-ink-2">{children}</div>}
-      {actions && <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">{actions}</div>}
+      {children && <div className="mt-0.5">{children}</div>}
+      {actions && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-ink [&>[class*=underline]]:text-note-ink">{actions}</div>}
     </section>
   );
 }

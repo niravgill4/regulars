@@ -2,7 +2,7 @@
 // It never touches /api: the owner's data lives in the browser's database (lib/db.ts).
 export const dynamic = 'force-static';
 
-const PAGES = ['/', '/stops', '/scenarios', '/scenarios/new', '/scenarios/view', '/settings', '/welcome', '/setup', '/import'];
+const PAGES = ['/', '/planner', '/analytics', '/sales', '/settings', '/welcome', '/setup', '/import'];
 
 const source = (build: string) => `
 const CACHE = 'regulars-${build}';

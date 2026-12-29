@@ -1,8 +1,9 @@
-import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/schibsted-grotesk';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { colors, cssVariables } from '@regulars/design';
 import { StoreProvider } from '@/components/store-provider';
+import { TipProvider } from '@/components/tip';
 import { ToastProvider } from '@/components/toast';
 
 export const metadata: Metadata = {
@@ -12,10 +13,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1, viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: colors.light.paper },
-    { media: '(prefers-color-scheme: dark)', color: colors.dark.paper },
-  ],
+  themeColor: colors.rail,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <head><style dangerouslySetInnerHTML={{ __html: cssVariables() }} /></head>
       <body>
-        <StoreProvider><ToastProvider>{children}</ToastProvider></StoreProvider>
+        <StoreProvider><ToastProvider><TipProvider>{children}</TipProvider></ToastProvider></StoreProvider>
       </body>
     </html>
   );

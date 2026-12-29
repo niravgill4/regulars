@@ -63,7 +63,7 @@ Types: `packages/contracts/src/scenarios.ts`. All paths below start with `/api/v
 
 ### Changes
 
-`changes` holds 1 to 10 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.
+`changes` holds 1 to 40 of these. `weekday` is `Mon` to `Sun`. Times are `HH:MM`.
 
 | `type` | Fields |
 |---|---|
