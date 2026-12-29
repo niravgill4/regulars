@@ -42,6 +42,9 @@ export const sortSlots = (slots: ScheduleSlot[]) =>
 
 export const hoursText = (start: string | null, end: string | null) => (start && end ? `${formatTime(start)} to ${formatTime(end)}` : null);
 
+/** How often a stop really happens, when it is not every week. */
+export const oftenText = (share: number) => (share >= 0.85 ? null : `about ${Math.max(1, Math.round(share * 10))} in 10 weeks`);
+
 /** Reads what the owner filled in. Gives either a change to send or what to fix. */
 export function toChange(d: Draft, slots: ScheduleSlot[], manyTrucks: boolean): { change: ScenarioChange } | { errors: DraftErrors } {
   const errors: DraftErrors = {};
@@ -146,6 +149,13 @@ export function verdict({ p10, p90 }: Range, what: string): string {
   if (p10 >= 0) return `${what[0]!.toUpperCase()}${what.slice(1)} would likely go up.`;
   if (p90 <= 0) return `${what[0]!.toUpperCase()}${what.slice(1)} would likely go down.`;
   return `${what[0]!.toUpperCase()}${what.slice(1)} could go either way.`;
+}
+
+/** A place whose range crosses zero only probably gains or loses. */
+export function effectText(effect: Result['by_location'][number]['effect'], change: Range | null) {
+  if (effect === 'unchanged') return 'About the same';
+  const sure = !change || change.p10 >= 0 || change.p90 <= 0;
+  return effect === 'gains' ? (sure ? 'Gains' : 'Probably gains') : sure ? 'Loses' : 'Probably loses';
 }
 
 /** The model's record on the owner's own past weeks, in plain words. Null when it could not be tested. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { CalibrationSummary, ScenarioChange, ScheduleSlot, Truck } from '@regulars/contracts';
-import { accuracyText, barPositions, countFormat, errorsByChange, missingText, moneyFormat, newDraft, rainOptions, rangeText, slotKey, sortSlots, suggestName, summaryLine, toChange, toDraft, verdict } from '../lib/scenarios.ts';
+import { accuracyText, barPositions, countFormat, effectText, errorsByChange, missingText, moneyFormat, newDraft, oftenText, rainOptions, rangeText, slotKey, sortSlots, suggestName, summaryLine, toChange, toDraft, verdict } from '../lib/scenarios.ts';
 
 const slot = (weekday: ScheduleSlot['weekday'], location_id: string, truck_id = 't1'): ScheduleSlot => ({ truck_id, location_id, weekday, start_time: '11:30', end_time: '14:00', share: 1 });
 const slots = [slot('Thu', 'a'), slot('Tue', 'b'), slot('Tue', 'b', 't2')];
@@ -38,6 +38,9 @@ describe('what the owner fills in', () => {
     expect(errorsByChange({ 'changes.1': 'No stop there.', 'changes.0.percent': 'Too much.', name: 'x' })).toEqual({ 0: 'Too much.', 1: 'No stop there.' });
     expect(summaryLine(['Drop Monday.', 'Raise prices by 5%.'])).toBe('Drop Monday, and 1 more change');
   });
+  test('a stop that is not made every week says so', () => {
+    expect([oftenText(1), oftenText(0.48), oftenText(0.02)]).toEqual([null, 'about 5 in 10 weeks', 'about 1 in 10 weeks']);
+  });
   test('rain in the owner’s unit, keeping an unusual saved amount', () => {
     expect(rainOptions(false, '')[1]!.label).toBe('A steady shower, over 5 mm');
     expect(rainOptions(true, '7').at(-1)).toEqual({ value: '7', label: 'Over 0.28 in' });
@@ -63,6 +66,10 @@ describe('results', () => {
     expect(verdict({ p10: -1, p50: 0, p90: 1 }, 'sales')).toBe('Sales could go either way.');
     expect(verdict({ p10: 1, p50: 2, p90: 3 }, 'sales')).toBe('Sales would likely go up.');
     expect(verdict({ p10: 0, p50: 0, p90: 0 }, 'sales')).toBe('This change makes no difference to sales.');
+  });
+  test('a place whose range crosses zero is only probably a gain', () => {
+    expect(effectText('gains', { p10: -4, p50: 59, p90: 105 })).toBe('Probably gains');
+    expect(effectText('loses', { p10: -40, p50: -20, p90: -1 })).toBe('Loses');
   });
   test('accuracy in plain words', () => {
     const c = { holdout_weeks: 8, mape_revenue: 0.12, coverage_p10_p90: 0.875, bias: 0.01 } as CalibrationSummary;

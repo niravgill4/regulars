@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Range, Result } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import { formatDate, todayIn } from '@/lib/dates';
-import { accuracyText, barPositions, countFormat, moneyFormat, rangeText, shareFormat, verdict, type Format } from '@/lib/scenarios';
+import { accuracyText, barPositions, countFormat, effectText, moneyFormat, rangeText, shareFormat, verdict, type Format } from '@/lib/scenarios';
 import { plural } from '@/lib/words';
 import { ChangeRange } from './amount-range';
 import { Notice, Skeleton } from './ui';
@@ -76,7 +76,7 @@ export function Results({ result: r, currency, timezone }: { result: Result; cur
                 const change = l.delta.revenue_cents ?? l.delta.orders, format = l.delta.revenue_cents ? moneyChange : visitChange;
                 return (
                   <tr key={l.location_id}>
-                    <th scope="row" className="py-3 pr-4 font-normal wrap-anywhere"><span className="font-bold">{l.name}</span><span className="block text-small text-ink-2">{{ gains: 'Gains', loses: 'Loses', unchanged: 'About the same' }[l.effect]}</span></th>
+                    <th scope="row" className="py-3 pr-4 font-normal wrap-anywhere"><span className="font-bold">{l.name}</span><span className="block text-small text-ink-2">{effectText(l.effect, change)}</span></th>
                     <td className="num py-3 text-right font-bold">{change ? <>{l.effect === 'unchanged' && format(change.p10) === format(change.p90) ? 'No change' : <ChangeRange range={change} format={format} />}{!l.delta.revenue_cents && <span className="block text-small font-normal tracking-normal text-ink-2">orders</span>}</> : <span className="font-normal text-ink-2">{NOT_AVAILABLE}</span>}</td>
                   </tr>
                 );

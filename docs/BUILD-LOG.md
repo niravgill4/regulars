@@ -62,6 +62,8 @@ Backtest, seed 7, last 8 weeks held out:
   - Home no longer has a "Regular visits" row. It would repeat the orders row. The count of regulars and the model's record are beside it.
   - No phone notification. Any open screen says when a run is ready, also after a reload.
 - Scenarios need a connection. They are not stored on the phone.
+- Also run by hand against the real API and engine: a move plus a price change on the brewery fixture (built, run and read), the learning state on the route fixture, and a refused move on the office fixture.
+- Known limit: a stop can't be moved to a place the truck already goes to on some of those weekdays. On the office fixture, where two places share the week, that rules out every move.
 
 ## Phase 5 backend, 2026-12-29
 - `test-first-implementation` used.

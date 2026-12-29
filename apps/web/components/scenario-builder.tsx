@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import type { Scenario, ScenarioPreview, ScheduleSlot, Weekday } from '@regulars/contracts';
 import { stroke } from '@regulars/design';
 import {
-  hoursText, isGoing, missingText, NEEDS_SLOT, ONCE, rainOptions, slotKey, sortSlots, WEEKDAY_NAMES,
+  hoursText, isGoing, missingText, NEEDS_SLOT, oftenText, ONCE, rainOptions, slotKey, sortSlots, WEEKDAY_NAMES,
   type ChangeType, type Draft, type DraftErrors,
 } from '@/lib/scenarios';
 import { recentLocations } from '@/lib/summary';
@@ -145,7 +145,7 @@ function Fields({ draft: d, slots, errors, patch }: { draft: Draft; slots: Sched
           patch({ slot: e.target.value, ...(d.type === 'change_hours' ? { start: next?.start_time ?? '', end: next?.end_time ?? '' } : {}), ...(d.type === 'move_stop' && next?.location_id === d.location ? { location: '' } : {}) });
         }}>
           <option value="" disabled>Pick a stop</option>
-          {slots.map((s) => <option key={slotKey(s)} value={slotKey(s)}>{WEEKDAY_NAMES[s.weekday]}, {place(s.location_id)}{trucks.length > 1 && ` (${trucks.find((t) => t.id === s.truck_id)?.name})`}</option>)}
+          {slots.map((s) => <option key={slotKey(s)} value={slotKey(s)}>{WEEKDAY_NAMES[s.weekday]}, {place(s.location_id)}{trucks.length > 1 && ` (${trucks.find((t) => t.id === s.truck_id)?.name})`}{oftenText(s.share) && `, ${oftenText(s.share)}`}</option>)}
         </select>
       )}
     </Field>
@@ -223,7 +223,7 @@ function ReviewStep({ preview, name, onName, busy, problem, onKeep }: { preview:
             {days.map((day) => (
               <div key={day} className="flex gap-4 py-3">
                 <dt className="w-12 shrink-0 text-ink-2"><abbr title={WEEKDAY_NAMES[day]} className="no-underline">{day}</abbr></dt>
-                <dd className="min-w-0 space-y-2">{slots.filter((s) => s.weekday === day).map((s) => <p key={slotKey(s)} className="wrap-break-word">{locations.find((l) => l.id === s.location_id)?.name}<span className="block text-small text-ink-2">{hoursText(s.start_time, s.end_time)}</span></p>)}</dd>
+                <dd className="min-w-0 space-y-2">{slots.filter((s) => s.weekday === day).map((s) => <p key={slotKey(s)} className="wrap-break-word">{locations.find((l) => l.id === s.location_id)?.name}<span className="block text-small text-ink-2">{[hoursText(s.start_time, s.end_time), oftenText(s.share)].filter(Boolean).join(', ')}</span></p>)}</dd>
               </div>
             ))}
           </dl>
