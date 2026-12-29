@@ -17,6 +17,8 @@ async function encode(json: string) {
   return { headers: { ...headers, 'content-encoding': 'gzip' }, body: await new Response(packed).blob() };
 }
 
+const SHOWN = ['daily_limit', 'engine_unavailable'];
+
 export async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown, timeoutMs = 20_000): Promise<Reply<T>> {
   let response: Response;
   try {
@@ -38,7 +40,8 @@ export async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path:
   const error = (json as ApiError | null)?.error;
   // A reply that is not in the API's own error shape came from something in between.
   if (!error || response.status >= 500 || response.status === 429) {
-    if (error && path.startsWith('/auth/')) return { ok: false, kind: 'refused', code: error.code, message: error.message, fields: error.fields };
+    // These say what happened in words meant for the owner, and nothing retries them on its own.
+    if (error && (path.startsWith('/auth/') || SHOWN.includes(error.code))) return { ok: false, kind: 'refused', code: error.code, message: error.message, fields: error.fields };
     return { ok: false, kind: 'unreachable' };
   }
   return { ok: false, kind: 'refused', code: error.code, message: error.message, fields: error.fields, existingId: error.existing_id };

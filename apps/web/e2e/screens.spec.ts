@@ -2,7 +2,8 @@
 // no accessibility violations, nothing wider than the screen, no small touch targets.
 import { expect, test } from '@playwright/test';
 import { checkAt, SIZES } from './checks';
-import { fillStop, newEmail, setUp, signIn } from './helpers';
+import { fillStop, newEmail, setUp, signIn, synced } from './helpers';
+import { logHistory, whatIf } from './what-if-server';
 
 test.skip(({ isMobile }) => isMobile, 'sets its own sizes');
 test.setTimeout(90_000);
@@ -66,7 +67,7 @@ test('home, stops, sheets, scenarios and settings', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
   await check(page, 'home');
   await page.goto('/scenarios');
-  await expect(page.getByText(/more stops to unlock/)).toBeVisible();
+  await expect(page.getByText(/Log 16 more stops/)).toBeVisible();
   await check(page, 'scenarios');
   await page.goto('/settings');
   await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible();
@@ -98,5 +99,69 @@ test('loading and unreachable', async ({ page }) => {
   release.forEach((fn) => fn());
   await expect(page.getByText('Can’t reach Regulars right now.')).toBeVisible();
   await check(page, 'home-unreachable');
+});
+
+test('what-ifs', async ({ page }) => {
+  await setUp(page, { location: 'Riverside Brewery and Taproom on the Green' });
+  await synced(page);
+  await expect.poll(() => page.evaluate(async () => ((await (await fetch('/api/vendors')).json()) as { items: unknown[] }).items.length)).toBe(1);
+  await logHistory(page);
+  const server = await whatIf(page, { ends: 'going' });
+  await page.goto('/scenarios');
+  await expect(page.getByText('off by about 12%', { exact: false })).toBeVisible();
+  await check(page, 'scenarios-empty');
+  await page.goto('/');
+  await expect(page.getByText('60 to 210')).toBeVisible();
+  await check(page, 'home-ready');
+  await page.goto('/scenarios/new');
+  await expect(page.getByRole('checkbox')).toHaveCount(6);
+  for (const box of await page.getByRole('checkbox').all()) await box.check();
+  await check(page, 'builder-1');
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await next.click();
+  await page.getByRole('button', { name: 'Drop another stop' }).click();
+  await next.click();
+  await check(page, 'builder-2-errors');
+  await page.goto('/scenarios/new');
+  await page.getByRole('checkbox', { name: /Move a stop/ }).check();
+  await next.click();
+  await page.getByLabel('Which stop?').selectOption({ index: 2 });
+  await page.getByLabel('Move it to').selectOption({ label: 'Office Park' });
+  await check(page, 'builder-2');
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Check it and run' })).toBeVisible();
+  await check(page, 'builder-3');
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await expect(page.getByText('Simulating 12 weeks', { exact: false })).toBeVisible();
+  await check(page, 'scenario-running');
+  server.ends = 'done';
+  await expect(page.getByRole('heading', { name: 'Weekly sales' })).toBeVisible({ timeout: 15_000 });
+  await page.getByText('What the model assumes').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await check(page, 'results');
+  const id = new URL(page.url()).searchParams.get('id');
+  await page.goto('/scenarios');
+  await expect(page.getByRole('link', { name: /Office Park/ })).toBeVisible();
+  await check(page, 'scenarios-list');
+  // Large figures, and nothing that needs order counts or a second location.
+  server.result = {
+    delta: { revenue_cents: { p10: -1234500, p50: -98700, p90: 1100200 }, stops: { p10: 0, p50: 0, p90: 0 }, orders: null, regular_visits: null, retention: { '4': null, '12': null } },
+    by_location: [], regulars_estimate: null, stale: true, stale_message: 'Your last data is from 2026-11-20; results may be out of date.',
+  };
+  await page.goto(`/scenarios/view?id=${id}`);
+  await expect(page.getByText('results may be out of date', { exact: false })).toBeVisible();
+  await check(page, 'results-sparse');
+  server.refuse['/result'] = 'down';
+  await page.reload();
+  await expect(page.getByText('Couldn’t load the results.')).toBeVisible();
+  await check(page, 'results-unreachable');
+  server.refuse = { '/schedule': 'down', '/scenarios': 'down', '/model': 'down' };
+  await page.goto('/scenarios/new');
+  await expect(page.getByText('Couldn’t load your schedule.')).toBeVisible();
+  await check(page, 'builder-unreachable');
+  await page.goto('/scenarios');
+  await expect(page.getByText('Couldn’t load your scenarios.')).toBeVisible();
+  await expect(page.getByText('Forecasts need a connection')).toBeVisible();
+  await check(page, 'scenarios-unreachable');
 });
 });

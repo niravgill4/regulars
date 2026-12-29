@@ -10,6 +10,7 @@
 | Sign-in | Email links, sessions, per-owner access, tests, docs | Claude Sonnet 5.6, high effort |
 | 3, 4 | Forecast engine, calibration, backtest, tests, calibration storage | Claude Sonnet 5.6, high effort |
 | 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
+| 5 | Scenarios list, builder, results page, model status on Home, browser tests | Claude Opus 5.6, medium effort |
 | 5 | Scenario mapping, scenario and model API, job queue, result storage, summaries, tests | Claude Sonnet 5.6, high effort |
 | 5 | Number extraction for the summary check (`narrative/numbers.ts`) and its tests | Claude Haiku 5.5 |
 | 5 | Independent code review | Claude Sonnet 5.6 (subagent) |
@@ -65,6 +66,19 @@ Backtest, seed 7, last 8 weeks held out:
 - Not checked: a real phone, Safari, a screen reader, upload time on a mobile connection.
 - Known limits: two services at one place on one day become one stop. A Clover partial refund on a paid order is not subtracted.
 - No independent code review yet.
+
+## Phase 5 screens, 2026-12-29
+- How they behave is kept apart from how they look, because a redesign of the whole app follows: `lib/scenarios.ts` (rules and words), `components/scenario-provider.tsx` (server data and following runs), `use-builder.ts` and `use-scenario.ts` (each screen's logic).
+- The browser tests answer the what-if endpoints themselves (`e2e/what-if-server.ts`), so every state can be shown. They check the screens against the contract, not the simulation.
+- Different from the brief on purpose:
+  - One rough count of regulars marked as a guess, and no customer groups (the owner's decision).
+  - "Regular visits" is "Weekly visits", because every order counts as one.
+  - No "Save" on the results: a scenario is saved when it is run. "Compare" comes with Phase 7.
+  - Home no longer has a "Regular visits" row. It would repeat the orders row. The count of regulars and the model's record are beside it.
+  - No phone notification. Any open screen says when a run is ready, also after a reload.
+- Scenarios need a connection. They are not stored on the phone.
+- Also run by hand against the real API and engine: a move plus a price change on the brewery fixture (built, run and read), the learning state on the route fixture, and a refused move on the office fixture.
+- Known limit: a stop can't be moved to a place the truck already goes to on some of those weekdays. On the office fixture, where two places share the week, that rules out every move.
 
 ## Phase 5 backend, 2026-12-29
 - `test-first-implementation` used.
