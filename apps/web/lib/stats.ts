@@ -64,13 +64,6 @@ export function thisWeek(stops: Stop[], today: string): WeekDay[] {
   }).filter((d) => d.stops.length > 0 || d.state === 'today' || usual.includes(d.weekday));
 }
 
-/** Where the truck went most on that weekday lately. A plain count, not a forecast. */
-export function usualPlace(stops: Stop[], weekday: Weekday, today: string): string | null {
-  const count = new Map<string, number>();
-  for (const s of served(stops)) if (weekdayOf(s.date) === weekday && s.date >= addDays(today, -84) && s.date < today) count.set(s.location_id, (count.get(s.location_id) ?? 0) + 1);
-  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
 /** The change from one figure to another, in whole percent. Null when there is nothing to compare with. */
 export const percentChange = (now: number | null, before: number | null) => (now === null || !before ? null : Math.round((now / before - 1) * 100));
 

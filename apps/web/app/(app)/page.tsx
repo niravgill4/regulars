@@ -80,7 +80,7 @@ function Home() {
           <button type="button" className={tool} aria-label="Zoom in" onClick={() => map.current?.zoom(0.8)}><Plus aria-hidden size={20} strokeWidth={stroke} /></button>
           <button type="button" className={tool} aria-label="Zoom out" onClick={() => map.current?.zoom(-0.8)}><Minus aria-hidden size={20} strokeWidth={stroke} /></button>
           <button type="button" className={tool} aria-label="Turn the map" onClick={() => map.current?.turn()}><RotateCw aria-hidden size={18} strokeWidth={stroke} /></button>
-          <button type="button" className={tool} aria-label={flat ? 'Show in 3D' : 'Show flat'} onClick={() => setFlat(!flat)}>{flat ? '3D' : '2D'}</button>
+          <button type="button" className={tool} aria-label={flat ? '3D view' : '2D view'} onClick={() => setFlat(!flat)}>{flat ? '3D' : '2D'}</button>
           <button type="button" className={tool} aria-label="Show every location" onClick={() => { setSelected(null); map.current?.home(); }}><LocateFixed aria-hidden size={19} strokeWidth={stroke} /></button>
         </div>
       </div>

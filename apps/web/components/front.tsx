@@ -9,12 +9,12 @@ export const Front = ({ children }: { children: React.ReactNode }) => (
       <Wordmark />
       <div className="my-auto w-full max-w-sm py-10">{children}</div>
     </main>
-    <figure className="relative max-md:hidden">
+    <aside aria-label="Example" className="relative max-md:hidden">
       {/* A picture of a sample truck's map, so nobody waits for a live one before signing in. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/front-map.webp" alt="" className="absolute inset-0 size-full object-cover" />
-      <figcaption className="absolute right-3 bottom-2 rounded-md bg-paper px-2 py-0.5 text-label text-ink-2">Sample truck. Map © OpenStreetMap contributors, Overture Maps</figcaption>
-    </figure>
+      <p className="absolute right-3 bottom-2 rounded-md bg-paper px-2 py-0.5 text-label text-ink-2">Sample truck. Map © OpenStreetMap contributors, Overture Maps</p>
+    </aside>
   </div>
 );
 

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { addLocation, fillStop, isoDay, linkFor, setUp, signIn, synced } from './helpers';
+import { expect, test } from './town';
+import { addLocation, dayWith, fillStop, isoDay, linkFor, logged, setUp, signIn, synced } from './helpers';
 
 test('signing in: a bad address, a used link, and the token leaving the address bar', async ({ page }) => {
   await page.goto('/');
@@ -20,12 +20,12 @@ test('signed out: the log is kept, and sent after signing back in', async ({ pag
   const email = await page.evaluate(async () => ((await (await fetch('/api/auth/session')).json()) as { owner: { email: string } }).owner.email);
   await synced(page);
   await context.clearCookies();
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '640' });
   await expect(page.getByText('You’re signed out.')).toBeVisible();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await signIn(page, email);
-  await expect(page.getByRole('button', { name: /\$640/ })).toBeVisible();
+  await expect(dayWith(page, '$640')).toBeVisible();
   await synced(page);
   await expect(page.getByText('You’re signed out.')).toHaveCount(0);
 });
@@ -34,11 +34,11 @@ test('a second owner on the same phone never gets the first one\'s stops', async
   await setUp(page);
   await synced(page);
   await context.clearCookies();
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '640' });
   await expect(page.getByText('You’re signed out.')).toBeVisible();
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'This phone has someone else’s stops' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This device has someone else’s stops' })).toBeVisible();
   await page.getByRole('button', { name: 'Delete it and continue' }).click();
   await expect(page.getByRole('heading', { name: 'Your truck' })).toBeVisible();
   expect(await page.evaluate(async () => (await (await fetch('/api/vendors')).json()) as unknown)).toEqual({ items: [] });
@@ -46,7 +46,7 @@ test('a second owner on the same phone never gets the first one\'s stops', async
 
 test('signing out clears the phone, and signing in brings everything back', async ({ page }) => {
   await setUp(page);
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '640' });
   await synced(page);
   const email = await page.evaluate(async () => ((await (await fetch('/api/auth/session')).json()) as { owner: { email: string } }).owner.email);
@@ -54,23 +54,26 @@ test('signing out clears the phone, and signing in brings everything back', asyn
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/welcome/);
   await signIn(page, email);
-  await expect(page.getByRole('button', { name: /\$640/ })).toBeVisible();
+  await expect(dayWith(page, '$640')).toBeVisible();
 });
 
-test('log today, see it on home, edit it, and it survives a reload', async ({ page }) => {
+test('log today, see it on the map page and the Sales page, edit it, and it survives a reload', async ({ page }) => {
   await setUp(page);
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Save stop' }).click();
   await expect(page.getByRole('dialog').getByText('Enter the sales for this stop')).toBeVisible();
   await fillStop(page, { sales: '1,240.50', orders: '86' });
   await expect(page.getByText('Saved.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Riverside Brewery.*\$1,240\.50.*86 orders/ })).toBeVisible();
+  await expect(dayWith(page, '$1,241')).toBeVisible();
   await synced(page);
   await page.reload();
-  await page.getByRole('button', { name: /Riverside Brewery/ }).click();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  await expect(logged(page, /Riverside Brewery.*86/)).toContainText('$1,240.50');
+  await logged(page, 'Riverside Brewery').click();
   await page.getByRole('dialog').getByLabel('Sales').fill('900');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('button', { name: /\$900/ })).toBeVisible();
+  await expect(logged(page, '$900')).toBeVisible();
+  await page.getByRole('link', { name: 'Map' }).click();
   await expect(page.getByText('Log 19 more stops, over at least 7 more weeks, to unlock forecasts.')).toBeVisible();
 });
 
@@ -79,20 +82,20 @@ test('a week of stops logged offline is kept through a reload and sent later', a
   await synced(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
-  await page.getByRole('link', { name: 'Stops' }).click();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
   await expect(page.getByText('No stops yet.')).toBeVisible();
   for (let back = 0; back < 7; back++) {
-    await page.getByRole('button', { name: 'Log a stop' }).click();
+    await page.getByRole('button', { name: 'Log sales' }).click();
     await fillStop(page, { sales: String(500 + back), orders: '40', back });
   }
-  await expect(page.getByText('Saved on this phone, will sync when online.').first()).toBeVisible();
+  await expect(page.getByText('Saved on this device, will sync when online.').first()).toBeVisible();
   await expect(page.getByText('Waiting to sync')).toHaveCount(7);
 
   await page.reload();
   await expect(page.getByText('Waiting to sync')).toHaveCount(7);
-  await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByRole('heading', { name: 'This week' })).toBeVisible();
-  await page.getByRole('link', { name: 'Stops' }).click();
+  await page.getByRole('link', { name: 'Map' }).click();
+  await expect(page.getByRole('heading', { name: 'This week so far' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
   await expect(page.getByText('Waiting to sync')).toHaveCount(7);
 
   await context.setOffline(false);
@@ -108,7 +111,7 @@ test('setup itself works offline once the app has been opened', async ({ page, c
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await setUp(page, { signedIn: true });
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '700' });
   await expect(page.getByText(/changes waiting/)).toBeVisible();
   await context.setOffline(false);
@@ -118,13 +121,13 @@ test('setup itself works offline once the app has been opened', async ({ page, c
 
 test('cancelled stops, a second visit the same day, and unsaved work', async ({ page }) => {
   await setUp(page);
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('switch', { name: 'Cancelled?' }).check();
   await expect(sheet.getByLabel('Sales')).toBeHidden();
   await sheet.getByRole('radio', { name: 'Weather' }).check();
   await sheet.getByRole('button', { name: 'Save cancelled stop' }).click();
-  await expect(page.getByRole('button', { name: /Cancelled/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /cancelled\. Edit/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Log another stop' }).click();
   await expect(sheet.getByText('You already logged Riverside Brewery for today.')).toBeVisible();
@@ -136,36 +139,39 @@ test('cancelled stops, a second visit the same day, and unsaved work', async ({ 
   await sheet.getByRole('button', { name: 'Keep editing' }).click();
   await sheet.getByRole('button', { name: 'Save stop' }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole('button', { name: /\$300/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  await expect(logged(page, '$300')).toBeVisible();
+  await expect(logged(page, 'Cancelled')).toBeVisible();
 });
 
 test('the back button closes a sheet and stays on the page', async ({ page }) => {
   await setUp(page);
-  await page.getByRole('link', { name: 'Stops' }).click();
-  await page.getByRole('button', { name: 'Log a stop' }).click();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  await page.getByRole('button', { name: 'Log sales' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page).toHaveURL(/stops/);
+  await expect(page).toHaveURL(/sales/);
 });
 
 test('with no location yet, logging starts by adding one', async ({ page }) => {
   await setUp(page, { location: null });
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await addLocation(page, 'Office Park', 'Offices');
   await expect(page.getByRole('dialog').getByRole('radio', { name: 'Office Park' })).toBeChecked();
   await fillStop(page, { sales: '410', orders: '30' });
-  await expect(page.getByRole('button', { name: /Office Park/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  await expect(logged(page, 'Office Park')).toBeVisible();
 });
 
 test('delete with undo, and filters', async ({ page, isMobile }) => {
   await setUp(page);
-  await page.getByRole('link', { name: 'Stops' }).click();
-  for (const back of [0, 1]) {
-    await page.getByRole('button', { name: 'Log a stop' }).click();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  for (const back of [0, 35]) {
+    await page.getByRole('button', { name: 'Log sales' }).click();
     await fillStop(page, { sales: String(100 + back), back });
   }
-  const today = page.getByRole('button', { name: /\$100/ });
+  const today = logged(page, '$100');
   if (isMobile) {
     const box = (await today.boundingBox())!;
     const y = box.y + box.height / 2;
@@ -183,13 +189,14 @@ test('delete with undo, and filters', async ({ page, isMobile }) => {
   await expect(today).toBeVisible();
   await page.getByLabel('Month').selectOption(isoDay(0).slice(0, 7));
   await expect(today).toBeVisible();
+  await expect(logged(page, '$135')).toHaveCount(0);
 });
 
 test('a server that is down is not the same as lost work', async ({ page }) => {
   await setUp(page);
   await synced(page);
   await page.route('**/api/**', (r) => r.fulfill({ status: 500, body: 'Internal Server Error' }));
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '50' });
   await expect(page.getByText('Can’t reach Regulars right now.')).toBeVisible();
   await page.unroute('**/api/**');

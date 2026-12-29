@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page } from './town';
 
 const OUTBOX = fileURLToPath(new URL('../../api/data/outbox/', import.meta.url));
 
@@ -22,7 +22,7 @@ export async function signIn(page: Page, email = newEmail()) {
   return email;
 }
 
-/** A new owner, from the welcome screen to an empty home screen. */
+/** A new owner, from the welcome screen to an empty map. */
 export async function setUp(page: Page, { location = 'Riverside Brewery' as string | null, signedIn = false } = {}) {
   if (!signedIn) await signIn(page);
   await page.getByLabel('Truck name').fill('Taco Norte');
@@ -33,7 +33,7 @@ export async function setUp(page: Page, { location = 'Riverside Brewery' as stri
     await page.getByRole('button', { name: 'Next' }).click();
   } else await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('button', { name: 'Start fresh' }).click();
-  await expect(page.getByRole('button', { name: 'Log today’s stop' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log today’s sales' })).toBeVisible();
 }
 
 export async function addLocation(page: Page, name: string, type = 'Brewery') {
@@ -60,5 +60,10 @@ export async function fillStop(page: Page, { sales, orders, back = 0 }: { sales:
   await sheet.getByRole('button', { name: 'Save stop' }).click();
   await expect(sheet).toBeHidden();
 }
+
+/** A logged stop on the Sales page: a line on a phone, a table row on a desktop. */
+export const logged = (page: Page, text: string | RegExp) => page.locator('main').locator('li button, tr:has(button)').filter({ hasText: text });
+/** A day with sales on the map's week panel. */
+export const dayWith = (page: Page, text: string) => page.getByRole('region', { name: 'This week' }).getByRole('button', { name: new RegExp(`${text.replace('$', '\\$')}\\b.*Edit`) });
 
 export const synced = (page: Page) => expect(page.getByText('Waiting to sync')).toHaveCount(0);

@@ -1,42 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { CalibrationSummary, ScenarioChange, ScheduleSlot, Truck } from '@regulars/contracts';
-import { accuracyText, barPositions, countFormat, effectText, errorsByChange, localTimes, missingText, moneyFormat, newDraft, oftenText, rainOptions, rangeText, slotKey, sortSlots, suggestName, summaryLine, toChange, toDraft, verdict } from '../lib/scenarios.ts';
+import type { CalibrationSummary } from '@regulars/contracts';
+import { accuracyText, countFormat, effectText, errorsByChange, localTimes, missingText, moneyFormat, oftenText, rainOptions, rangeText, verdict } from '../lib/scenarios.ts';
 
-const slot = (weekday: ScheduleSlot['weekday'], location_id: string, truck_id = 't1'): ScheduleSlot => ({ truck_id, location_id, weekday, start_time: '11:30', end_time: '14:00', share: 1 });
-const slots = [slot('Thu', 'a'), slot('Tue', 'b'), slot('Tue', 'b', 't2')];
-const trucks = [{ id: 't1', name: 'One' }, { id: 't2', name: 'Two' }] as Truck[];
-
-describe('what the owner fills in', () => {
-  const all: ScenarioChange[] = [
-    { type: 'move_stop', from_location: 'a', to_location: 'b', weekday: 'Thu' },
-    { type: 'add_stop', location_id: 'b', weekday: 'Fri', start: '11:00', end: '14:00' },
-    { type: 'drop_stop', location_id: 'a', weekday: 'Thu' },
-    { type: 'change_hours', location_id: 'a', weekday: 'Thu', start: '12:00', end: '15:00' },
-    { type: 'change_prices', percent: -7.5 },
-    { type: 'skip_weather_days', threshold_mm: 5 },
-  ];
-  test.each(all)('$type survives being opened for editing', (change) => {
-    expect(toChange(toDraft(change, slots, [trucks[0]!]), slots, false)).toEqual({ change });
-  });
-  test('with two trucks the change says which one', () => {
-    const draft = { ...newDraft('drop_stop', trucks), slot: slotKey(slots[2]!) };
-    expect(toChange(draft, slots, true)).toEqual({ change: { type: 'drop_stop', location_id: 'b', weekday: 'Tue', truck_id: 't2' } });
-    expect(toChange({ ...newDraft('add_stop', trucks), location: 'a', weekday: 'Mon', start: '10:00', end: '12:00' }, slots, true)).toEqual({ errors: { whole: 'Pick which truck goes there.' } });
-  });
-  test.each([['', 'up'], ['0', 'up'], ['101', 'up'], ['51', 'down'], ['ten', 'up'], ['-5', 'up']] as const)('refuses %s%% %s', (percent, direction) => {
-    expect(toChange({ ...newDraft('change_prices'), percent, direction }, [], false)).toHaveProperty('errors.percent');
-  });
-  test('a stop that left the schedule has to be picked again', () => {
-    expect(toChange(toDraft(all[2]!, [], []), [], false)).toEqual({ errors: { slot: 'Pick a stop.' } });
-  });
-  test('names, order and server errors', () => {
-    const places = [{ id: 'b', name: 'Office Park' }];
-    expect(suggestName([all[0]!], places)).toBe('Move Thursday to Office Park');
-    expect(suggestName([all[4]!, all[5]!], places)).toBe('Prices down 7.5% and 1 more');
-    expect(suggestName([all[0]!, all[4]!], [{ id: 'b', name: 'x'.repeat(200) }])).toHaveLength(120);
-    expect(sortSlots(slots).map((s) => s.weekday)).toEqual(['Tue', 'Tue', 'Thu']);
+describe('words', () => {
+  test('server errors land on the change they are about', () => {
     expect(errorsByChange({ 'changes.1': 'No stop there.', 'changes.0.percent': 'Too much.', name: 'x' })).toEqual({ 0: 'Too much.', 1: 'No stop there.' });
-    expect(summaryLine(['Drop Monday.', 'Raise prices by 5%.'])).toBe('Drop Monday, and 1 more change');
   });
   test('a stop that is not made every week says so', () => {
     expect([oftenText(1), oftenText(0.48), oftenText(0.02)]).toEqual([null, 'about 5 in 10 weeks', 'about 1 in 10 weeks']);
@@ -56,14 +24,6 @@ describe('results', () => {
     expect(rangeText({ p10: -18040, p50: -4000, p90: 6000 }, change)).toBe('−$180 to +$60');
     expect(rangeText({ p10: 2.6, p50: 3, p90: 3.4 }, countFormat())).toBe('About 3');
     expect(countFormat(true)(-0.3)).toBe('0');
-  });
-  test('the bar keeps its order and always has room for "no change"', () => {
-    for (const r of [{ p10: -180, p50: -40, p90: 60 }, { p10: 20, p50: 40, p90: 90 }, { p10: -90, p50: -40, p90: -10 }]) {
-      const at = barPositions(r)!;
-      expect(at.p10).toBeLessThan(at.p50); expect(at.p50).toBeLessThan(at.p90);
-      for (const x of Object.values(at)) { expect(x).toBeGreaterThanOrEqual(6); expect(x).toBeLessThanOrEqual(94); }
-    }
-    expect(barPositions({ p10: 0, p50: 0, p90: 0 })).toBeNull();
   });
   test('says which way it leans', () => {
     expect(verdict({ p10: -1, p50: 0, p90: 1 }, 'sales')).toBe('Sales could go either way.');

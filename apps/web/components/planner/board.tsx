@@ -60,11 +60,11 @@ function StopCard({ card: c, plan, edit, openStop, error }: { card: Card; plan: 
       </select>
       <div className="flex min-h-11 items-center text-small text-ink-2 md:min-h-6">
         {c.off ? 'No sales this day' : (
-          <button type="button" className="group flex min-h-11 items-center gap-1.5 text-left hover:text-ink md:min-h-6" aria-label={`Edit ${WEEKDAY_NAMES[c.weekday]} at ${name(c.location)}`} onClick={() => openStop({ card: c })}>
-            {[c.start && c.end ? formatHours(c.start, c.end) : 'No hours set', trucks.length > 1 && trucks.find((t) => t.id === c.truck)?.name].filter(Boolean).join(', ')}<Pencil aria-hidden size={13} strokeWidth={stroke} />
+          <button type="button" className="group flex min-h-11 items-center gap-1.5 text-left hover:text-ink md:min-h-6" onClick={() => openStop({ card: c })}>
+            {[c.start && c.end ? formatHours(c.start, c.end) : 'No hours set', trucks.length > 1 && trucks.find((t) => t.id === c.truck)?.name].filter(Boolean).join(', ')}<Pencil aria-hidden size={13} strokeWidth={stroke} /><span className="sr-only">, edit {WEEKDAY_NAMES[c.weekday]} at {name(c.location)}</span>
           </button>
         )}
-        {main && changed(c) && <button type="button" className="ml-auto flex min-h-11 items-center gap-1 hover:text-ink md:min-h-6" aria-label={`Put ${WEEKDAY_NAMES[c.weekday]} back as it was`} onClick={() => edit(restoreCard(plan, c.key))}><Undo2 aria-hidden size={14} strokeWidth={stroke} />Undo</button>}
+        {main && changed(c) && <button type="button" className="ml-auto flex min-h-11 items-center gap-1 hover:text-ink md:min-h-6" aria-label={`Undo, put ${WEEKDAY_NAMES[c.weekday]} back as it was`} onClick={() => edit(restoreCard(plan, c.key))}><Undo2 aria-hidden size={14} strokeWidth={stroke} />Undo</button>}
       </div>
       {change && <p className="text-small font-medium text-accent-ink">{change}</p>}
       {!c.off && <p className="text-small text-ink-3">{here.length ? `${money(average!)} a stop, ${plural(here.length, `${c.weekday} stop`)}` : `Never tried on a ${WEEKDAY_NAMES[c.weekday]}`}</p>}

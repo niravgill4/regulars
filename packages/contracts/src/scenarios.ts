@@ -214,10 +214,6 @@ export type Result = {
   assumptions: string[];
   narrative: Narrative;
   disclaimer: string;
-  /** Share of model runs where the change beat today's schedule on weekly sales, 0 to 1. Null in results made before this was kept. */
-  better_share: number | null;
-  /** How often each weekly sales total came up, in equal steps from `start_cents`. Null like `better_share`. */
-  weekly_distribution: { bin_cents: number; start_cents: number; baseline: number[]; scenario: number[] } | null;
 };
 
 /** What the model expected one week to take. `week` is its Monday, YYYY-MM-DD. */
@@ -254,10 +250,5 @@ export type ModelStatus = {
     revenue_per_stop_cents: number | null;
     orders_per_stop: number | null;
   };
-  /** Sales by week (`week` is its Monday): what the model expected in the weeks it was tested on, and the weeks ahead if nothing changes. */
-  weekly_sales: {
-    past: { week: string; actual_cents: number; p10: number; p50: number; p90: number }[];
-    next: { week: string; p10: number; p50: number; p90: number }[];
-  } | null;
   run: Run | null;
 };

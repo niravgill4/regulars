@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Stop } from '@regulars/contracts';
-import { averageOrder, axis, isWet, METRICS, percentChange, served, thisWeek, usualDays, usualPlace, weekdayOf, weeksOf } from '../lib/stats.ts';
+import { averageOrder, axis, isWet, METRICS, percentChange, served, thisWeek, usualDays, weekdayOf, weeksOf } from '../lib/stats.ts';
 import { addDays } from '../lib/dates.ts';
 
 const TODAY = '2026-12-27'; // a Sunday
@@ -33,8 +33,6 @@ test('the week shows usual days, days with a stop and today', () => {
   stops.push(stop('2026-12-25'), stop('2026-12-09'));
   expect(usualDays(stops, TODAY)).toEqual(['Fri', 'Sat']);
   expect(thisWeek(stops, TODAY).map((d) => [d.weekday, d.state])).toEqual([['Fri', 'done'], ['Sat', 'missing'], ['Sun', 'today']]);
-  expect(usualPlace(stops, 'Sat', TODAY)).toBe('b');
-  expect(usualPlace(stops, 'Mon', TODAY)).toBeNull();
 });
 
 test('rain counts by the sky or by the amount', () => {

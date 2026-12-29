@@ -46,7 +46,7 @@ export function Sheet({ title, dirty = false, onClose, children }: { title: stri
       <div className="flex h-full flex-col">
         <header className="flex items-center justify-between gap-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pr-3 pl-5 md:pl-6.5">
           <h2 className="py-3 text-title">{title}</h2>
-          <button type="button" aria-label="Close" onClick={tryClose} className="grid size-11 place-items-center rounded-input hover:bg-wash"><X aria-hidden strokeWidth={stroke} /></button>
+          <button type="button" aria-label="Close" onClick={tryClose} className="grid size-11 shrink-0 place-items-center rounded-input hover:bg-wash"><X aria-hidden strokeWidth={stroke} /></button>
         </header>
         {asking && (
           <div role="alertdialog" aria-label="Unsaved changes" className="bg-note px-5 py-4 text-note-ink md:px-6.5">

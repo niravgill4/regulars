@@ -1,7 +1,7 @@
-// Importing sales: from choosing a file to stops on the Stops screen, and what can go wrong on the way.
-import { expect, test, type Page } from '@playwright/test';
+// Importing sales: from choosing a file to stops on the Sales page, and what can go wrong on the way.
+import { expect, test, type Page } from './town';
 import { checkAt, SIZES } from './checks';
-import { addLocation, fillStop, isoDay, setUp, synced } from './helpers';
+import { addLocation, fillStop, isoDay, logged, setUp, synced } from './helpers';
 
 const upload = (page: Page, content: string | Buffer, name = 'sales.csv') =>
   page.getByLabel('Sales file').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(content as string) });
@@ -57,8 +57,8 @@ test('a Square file: match the register, set the days by weekday, change one, th
   await expect(page.getByText('1 day was left behind with no location.')).toBeVisible();
   expect(await stopsOnServer(page)).toBe(19);
   await page.getByRole('button', { name: 'See your stops' }).click();
-  await expect(page.getByRole('button', { name: /Office Park/ })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /Riverside Brewery.*2 orders/ })).toHaveCount(18);
+  await expect(logged(page, 'Office Park')).toHaveCount(1);
+  await expect(logged(page, 'Riverside Brewery')).toHaveCount(18);
 });
 
 test('days can use the guesses, but only after the owner says so', async ({ page }) => {
@@ -82,9 +82,9 @@ test('days can use the guesses, but only after the owner says so', async ({ page
 
 test('the counts: new, already logged, different, unreadable and skipped, with reasons', async ({ page }) => {
   await setUp(page);
-  await page.getByRole('button', { name: 'Log today’s stop' }).click();
+  await page.getByRole('button', { name: 'Log today’s sales' }).click();
   await fillStop(page, { sales: '640', orders: '40', back: 1 });
-  await page.getByRole('button', { name: /Log (today’s|another) stop/ }).click();
+  await page.getByRole('button', { name: /Log (today’s sales|another stop)/ }).click();
   await fillStop(page, { sales: '500', orders: '30', back: 2 });
   await open(page);
   await upload(page, log([
@@ -107,8 +107,8 @@ test('the counts: new, already logged, different, unreadable and skipped, with r
   await upload(page, log([`${isoDay(3)},Riverside Brewery,,,700,50,,,,,,`]));
   await expect(page.getByText('Everything in this file is already logged.')).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('link', { name: 'Stops' }).click();
-  await expect(page.getByRole('button', { name: /\$500/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Sales', exact: true }).click();
+  await expect(logged(page, '$500')).toBeVisible();
 });
 
 test('unknown columns: the owner picks them, and can say there is no location column', async ({ page }) => {
@@ -188,7 +188,7 @@ test('with two trucks, it asks which one', async ({ page }) => {
   await add(page, '1 stop').click();
   await expect(page.getByRole('heading', { name: 'Added' })).toBeVisible();
   await page.getByRole('button', { name: 'See your stops' }).click();
-  await expect(page.getByRole('button', { name: /Riverside Brewery.*Taco Sur/ })).toBeVisible();
+  await expect(logged(page, /Riverside Brewery.*Taco Sur/)).toBeVisible();
 });
 
 test('files that cannot be used say why, and an Excel CSV keeps its accents', async ({ page }) => {
@@ -222,7 +222,7 @@ test('offline and unreachable: nothing is lost, and leaving keeps the file', asy
   await expect(add(page, '1 stop')).toBeEnabled();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Import sales' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('sales.csv')).toBeVisible();
   // The file is checked again on the way back. Go offline only once that has finished.
   await expect(add(page, '1 stop')).toBeEnabled();

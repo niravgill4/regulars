@@ -61,7 +61,7 @@ export function Grid({ locations, days, stops, only, money }: { locations: Locat
       <div role="row" className={`${row} text-center text-small text-ink-3`}><span role="columnheader" className="sr-only md:not-sr-only"><span className="sr-only">Location</span></span>{days.map((d) => <span key={d} role="columnheader">{d}</span>)}</div>
       {rows.map(({ l, cells }) => (
         <div key={l.id} role="row" className={`${row} items-center ${only && only !== l.id ? 'opacity-40' : ''}`}>
-          <span role="rowheader" className="col-span-full truncate pr-2 max-md:mt-2 md:col-span-1">{l.name}</span>
+          <span role="rowheader" className="col-span-full pr-2 leading-tight max-md:mt-2 md:col-span-1 md:line-clamp-2">{l.name}</span>
           {cells.map((c, i) => {
             const value = average(c);
             return value === null

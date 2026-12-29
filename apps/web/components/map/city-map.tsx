@@ -85,6 +85,8 @@ export function CityMap({ ref, places, columns, selected = null, onPick, route =
         m = new gl.Map({ container: box.current, style: streetStyle(), center, zoom, attributionControl: false, maxPitch: 65, canvasContextAttributes: { antialias: true }, keyboard: false, renderWorldCopies: false });
       } catch { return setState('no-3d'); }
       map.current = m;
+      // The labels over it do what the picture does, so the Tab key skips the picture.
+      m.getCanvas().tabIndex = -1;
       m.on('error', (event) => { if ((event as { sourceId?: string }).sourceId === 'streets') setStreets(false); });
       m.on('sourcedata', (event) => { if (event.sourceId === 'streets' && event.tile) setStreets(true); });
       m.on('zoom', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw.current); });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Location, Stop } from '@regulars/contracts';
-import { addDays, weekStart, todayIn } from '../lib/dates.ts';
+import { addDays, formatHours, weekStart, todayIn } from '../lib/dates.ts';
 import { formatMoney, parseMoney } from '../lib/money.ts';
 import { stopFromCreate } from '../lib/records.ts';
 import { gapToAsk, modelStatus, recentLocations, weekSummary } from '../lib/summary.ts';
@@ -34,6 +34,16 @@ test('this week is compared with the same days of last week', () => {
   const { now, before } = weekSummary(stops, '2026-12-29');
   expect(now).toEqual({ revenue: 80000, stops: 2, orders: 10, stopsWithoutOrders: 1 });
   expect(before).toEqual({ revenue: 40000, stops: 1, orders: 10, stopsWithoutOrders: 0 });
+});
+
+test('a day without its sales yet is left out of the comparison', () => {
+  const { before } = weekSummary([stop('2026-12-28', 30000), stop('2026-12-22', 40000), stop('2026-12-21', 25000)], '2026-12-29');
+  expect(before.revenue).toBe(25000);
+});
+
+test('hours in a few words', () => {
+  const plain = (a: string, b: string) => formatHours(a, b).replaceAll('\u202f', ' ');
+  expect([plain('17:00', '21:00'), plain('11:00', '17:30'), plain('11:30', '14:00')]).toEqual(['5 to 9 PM', '11 AM to 5:30 PM', '11:30 AM to 2 PM']);
 });
 
 test('learning ends at 20 stops over 8 weeks, and cancelled stops do not count', () => {

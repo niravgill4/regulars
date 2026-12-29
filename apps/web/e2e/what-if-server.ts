@@ -129,8 +129,12 @@ export async function logHistory(page: Page) {
     const post = async (path: string, body: object) => { const reply = await fetch(`/api/vendors${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!reply.ok) throw new Error(await reply.text()); };
     const vendor = (await get<{ id: string }>(''))[0]!.id;
     const truck = (await get<{ id: string }>(`/${vendor}/trucks`))[0]!.id;
-    await post(`/${vendor}/locations`, { id: crypto.randomUUID(), name: 'Office Park', type: 'office', typical_start: '11:30', typical_end: '14:00' });
+    await post(`/${vendor}/locations`, { id: crypto.randomUUID(), name: 'Office Park', type: 'office', typical_start: '11:30', typical_end: '14:00', lat: 41.88, lng: -87.63 });
     const places = await get<{ id: string; name: string }>(`/${vendor}/locations`);
+    // Both on the map, in the made-up town of town.ts.
+    const first = places.find((p) => p.name !== 'Office Park')!;
+    const moved = await fetch(`/api/vendors/${vendor}/locations/${first.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat: 41.892, lng: -87.645 }) });
+    if (!moved.ok) throw new Error(await moved.text());
     for (let week = 0; week < 12; week++) {
       for (const [i, place] of places.entries()) {
         await post(`/${vendor}/stops`, {

@@ -65,7 +65,7 @@ export function Segments<T extends string>({ label, options, value, onChange, sm
   return (
     <div role="radiogroup" aria-label={label} className="flex max-w-full gap-0.5 overflow-x-auto">
       {options.map((o) => (
-        <label key={o.value} className={`relative flex min-h-11 shrink-0 cursor-pointer items-center rounded-[7px] font-medium whitespace-nowrap text-ink-2 hover:bg-wash has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent ${small ? 'px-2.5 text-small md:min-h-7' : 'px-3 md:min-h-9'}`}>
+        <label key={o.value} className={`relative flex min-h-11 shrink-0 cursor-pointer items-center rounded-[7px] font-medium whitespace-nowrap text-ink-2 hover:bg-wash has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent ${small ? 'px-2.5 text-small md:min-h-7' : 'px-2 min-[360px]:px-3 md:min-h-9'}`}>
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 cursor-pointer appearance-none focus-visible:outline-none" />
           {o.label}
         </label>

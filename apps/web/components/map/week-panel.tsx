@@ -81,14 +81,15 @@ function Day({ day, roomy, money, name, onLog }: { day: WeekDay; roomy: boolean;
   const label = day.state === 'today' ? 'Today' : day.weekday;
   const figure = cancelled ? 'Off' : done.length ? (roomy ? money(salesOf(done)) : money(salesOf(done)).replace(/^(\D*)(\d+)[.,\s](\d)\d\d$/, '$1$2.$3k')) : day.state === 'ahead' ? '' : 'Add';
   const place = day.stops.length > 1 ? `${day.stops.length} stops` : day.stops[0] ? name(day.stops[0].location_id) : day.state === 'missing' ? 'Not logged' : '';
+  const words = day.state === 'ahead' ? '' : `${formatDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })}, ${cancelled ? 'cancelled' : done.length ? `${money(salesOf(done))}, ${place}` : 'not logged'}. ${day.stops.length === 1 ? 'Edit' : 'Log sales'}`;
   const content = (
     <span className={`block h-full border-t-3 pt-1.5 text-label leading-snug text-ink-3 ${bar}`}>
       {label}<b className="num block truncate text-body text-ink">{figure || ' '}</b>{roomy && <span className="block truncate">{shortName(place) || ' '}</span>}
+      {words && <span className="sr-only"> {words}</span>}
     </span>
   );
   if (day.state === 'ahead') return content;
-  const words = `${formatDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })}, ${cancelled ? 'cancelled' : done.length ? `${money(salesOf(done))}, ${place}` : 'not logged'}. ${day.stops.length === 1 ? 'Edit' : 'Log sales'}`;
-  return <button type="button" aria-label={words} onClick={onLog} className="block min-h-11 w-full text-left hover:[&_b]:underline">{content}</button>;
+  return <button type="button" onClick={onLog} className="block min-h-11 w-full text-left hover:[&_b]:underline">{content}</button>;
 }
 
 /** The last ten stops at a place, against the best stop there. */
