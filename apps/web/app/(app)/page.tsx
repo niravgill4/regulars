@@ -9,7 +9,7 @@ import { useLoaded, useRegulars, useStore } from '@/components/store-provider';
 import { Button, Notice, Skeleton } from '@/components/ui';
 import { addDays, formatDate, todayIn } from '@/lib/dates';
 import { formatCount, formatMoney } from '@/lib/money';
-import { gapToAsk, modelStatus, weekSummary } from '@/lib/summary';
+import { gapToAsk, weekSummary } from '@/lib/summary';
 
 export default function Home() {
   const { vendor, stops, meta } = useRegulars();
@@ -28,7 +28,6 @@ export default function Home() {
   const todays = stops.filter((s) => s.date === today);
   const { now, before } = weekSummary(stops, today);
   const comparable = before.stops > 0;
-  const status = modelStatus(stops);
   const row = (label: string, value: string, change: number | null) => (
     <div className="flex min-h-14 items-baseline justify-between gap-4 py-3">
       <dt>{label}</dt>
@@ -64,11 +63,10 @@ export default function Home() {
           <dl className="mt-5 divide-y divide-line border-y border-line">
             {row('Stops', formatCount(now.stops), comparable ? now.stops - before.stops : null)}
             {row('Orders', formatCount(now.orders), comparable && !now.stopsWithoutOrders && !before.stopsWithoutOrders ? now.orders - before.orders : null)}
-            <div className="flex min-h-14 items-baseline justify-between gap-4 py-3"><dt>Regular visits, estimated</dt><dd className="text-right text-ink-2">{status.state === 'learning' ? 'Still learning' : 'Not ready yet'}</dd></div>
           </dl>
           {now.stopsWithoutOrders > 0 && <p className="mt-2 text-small text-ink-2">{now.stopsWithoutOrders === 1 ? 'One stop has' : `${now.stopsWithoutOrders} stops have`} no order count, so orders are higher than shown.</p>}
         </section>
-        <ModelStatusBlock />
+        <ModelStatusBlock regulars />
       </div>
     </div>
   );

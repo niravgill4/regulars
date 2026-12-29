@@ -10,6 +10,7 @@
 | Sign-in | Email links, sessions, per-owner access, tests, docs | Claude Sonnet 5.6, high effort |
 | 3, 4 | Forecast engine, calibration, backtest, tests, calibration storage | Claude Sonnet 5.6, high effort |
 | 3, 4 | Independent code review | Claude Sonnet 5.6 (subagent) |
+| 5 | Scenarios list, builder, results page, model status on Home, browser tests | Claude Opus 5.6, medium effort |
 
 ## Phase 0 and 1, finished 2026-12-29
 - 38 tests pass and the type check is clean (Linux, Node 22). `generate.py --check` passes on Python 3.11, 3.12 and 3.13.
@@ -48,3 +49,14 @@ Backtest, seed 7, last 8 weeks held out:
 | office-lunch | basic | 56% | 5 of 8 | 7% |
 | brewery-event | ready | 13% | 7 of 8 | 4% |
 | route-rotating | learning (2 weeks and 6 stops short) | none | none | none |
+
+## Phase 5 screens, 2026-12-29
+- How they behave is kept apart from how they look, because a redesign of the whole app follows: `lib/scenarios.ts` (rules and words), `components/scenario-provider.tsx` (server data and following runs), `use-builder.ts` and `use-scenario.ts` (each screen's logic).
+- The browser tests answer the what-if endpoints themselves (`e2e/what-if-server.ts`), so every state can be shown. They check the screens against the contract, not the simulation.
+- Different from the brief on purpose:
+  - One rough count of regulars marked as a guess, and no customer groups (the owner's decision).
+  - "Regular visits" is "Weekly visits", because every order counts as one.
+  - No "Save" on the results: a scenario is saved when it is run. "Compare" comes with Phase 7.
+  - Home no longer has a "Regular visits" row. It would repeat the orders row. The count of regulars and the model's record are beside it.
+  - No phone notification. Any open screen says when a run is ready, also after a reload.
+- Scenarios need a connection. They are not stored on the phone.
