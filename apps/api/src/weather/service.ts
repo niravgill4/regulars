@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Stop } from '@regulars/contracts';
-import { weatherCache } from '../db/schema.ts';
+import { owners, weatherCache } from '../db/schema.ts';
 import type { AppDeps } from '../routes/context.ts';
 import type { WeatherHour } from './provider.ts';
 
@@ -36,7 +36,11 @@ function summarise(hours: WeatherHour[], start: string | null, end: string | nul
   };
 }
 
-type Query = { lat: number | null; lng: number | null; date: string; timezone: string; start: string | null; end: string | null };
+type Query = {
+  /** The account asking. Nothing is saved for one that has been deleted. */
+  ownerId: string | null;
+  lat: number | null; lng: number | null; date: string; timezone: string; start: string | null; end: string | null;
+};
 
 /** Returns null whenever weather cannot be filled. Logging a stop never depends on it. */
 export async function lookupWeather({ db, weather, now }: AppDeps, query: Query) {
@@ -52,7 +56,12 @@ export async function lookupWeather({ db, weather, now }: AppDeps, query: Query)
       hours = await weather.fetchDay(key);
       // Today's later hours are still a forecast, so only finished days are kept.
       if (Date.parse(`${key.date}T00:00:00Z`) < now().getTime() - 2 * 86_400_000) {
-        await db.insert(weatherCache).values({ ...key, hours, fetched_at: now().toISOString() }).onConflictDoNothing();
+        const row = { ...key, hours, fetched_at: now().toISOString() };
+        // Holding the account row makes this wait for a deletion under way, and then save nothing.
+        await db.transaction(async (tx) => {
+          const [owner] = await tx.select({ id: owners.id }).from(owners).where(eq(owners.id, query.ownerId ?? '')).for('key share');
+          if (owner) await tx.insert(weatherCache).values(row).onConflictDoNothing();
+        });
       }
     }
     return summarise(hours, query.start, query.end);

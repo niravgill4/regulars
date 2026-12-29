@@ -7,6 +7,7 @@ import type { Db, Tx } from '../db/client.ts';
 import { jobs, locations, results, scenarios, vendors } from '../db/schema.ts';
 import { engineHistory } from '../engine/history.ts';
 import { EngineError } from '../engine/types.ts';
+import { privacyOf } from '../lib/privacy.ts';
 import { todayIn } from '../lib/time.ts';
 import type { JobRow } from '../lib/what-if.ts';
 import { writeNarrative } from '../narrative/write.ts';
@@ -88,7 +89,8 @@ async function work(deps: AppDeps, job: JobRow) {
   const byLocation = Object.entries(out.by_location as Record<string, any>).map(([id, row]) => ({
     location_id: id, name: names.get(id) ?? 'A location', ...row,
   }));
-  const narrative = await writeNarrative(deps.llm, {
+  const { ai_summaries } = await privacyOf(db, vendor.owner_id);
+  const narrative = await writeNarrative(ai_summaries ? deps.llm : null, {
     currency: vendor.currency, summary, delta: out.delta, baseline: out.baseline, scenario: out.scenario,
     by_location: byLocation.map((l) => ({
       name: l.name, revenue_cents: l.delta.revenue_cents, orders: l.delta.orders, effect: l.effect,

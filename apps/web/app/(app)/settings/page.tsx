@@ -71,7 +71,7 @@ export default function Settings() {
       <Group id="privacy" title="Privacy">
         <PrivacySwitches />
         <CardVisits vendor={vendor} />
-        <p className="mt-8 max-w-2xl text-small text-ink-3">Nothing is sold. Besides the two above, the map’s server sees which area you look at, and finding an address sends what you typed to OpenStreetMap.</p>
+        <p className="mt-8 max-w-2xl text-small text-ink-3">Regulars doesn’t sell your data. The map’s server sees which area you look at, and finding an address sends what you typed to OpenStreetMap.</p>
       </Group>
       <Group id="account" title="Account">
         {typeof account.data !== 'string' && <p className="mb-3 wrap-anywhere">Signed in as <b>{account.data.email}</b></p>}

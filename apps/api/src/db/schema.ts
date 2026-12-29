@@ -20,6 +20,9 @@ const vendorRef = () => text('vendor_id').notNull().references(() => vendors.id,
 export const owners = pgTable('owners', {
   id: id(),
   email: text('email').notNull().unique(),
+  /** Privacy settings (Part 9). See lib/privacy.ts. */
+  weather_lookup: boolean('weather_lookup').notNull().default(true),
+  ai_summaries: boolean('ai_summaries').notNull().default(true),
   created_at: createdAt(),
 });
 

@@ -44,12 +44,20 @@ Decided by the owner, 2026-12-29: "Rough count now, card data in Phase 6".
 
 ## Still open for sign-in
 - The weather cache is shared by all owners, so a fast answer can show that someone had a stop near there that day. Fix before anyone but the owner can sign in.
-- Add account deletion. Deleting a vendor leaves the account's email address stored (Part 8, due in Phase 7).
+- Deleting the account also resets the daily run limit, so an owner could delete and sign in again to get more runs.
 - **Weather:** Open-Meteo. Coordinates are rounded to about 1 km before they are sent. **Its free service is for non-commercial use only** (https://open-meteo.com/en/terms, read 2026-12-29: under 10,000 calls a day, CC BY 4.0). Selling Regulars needs a paid plan or another provider, and the UI needs attribution.
 - **Jobs:** a `jobs` table and one worker loop inside the API process (`apps/api/src/jobs/worker.ts`). The engine runs as a separate Python process per call. A job is claimed with a row lock and kept alive with a heartbeat, so a second worker process is safe. On Vercel there is no loop: a queued run is started after the request is answered, and again when the scenario or model is asked about, and the engine is a private Python service (`HOSTING.md`).
 - **Summaries:** any OpenAI-compatible API, set with `LLM_API_KEY`, `LLM_MODEL_NAME` and `LLM_BASE_URL` (default `https://api.openai.com/v1`). Without a key, or when a summary uses a number that is not in the result, the template is used. The model gets the worded figures and location names, never stop rows or addresses.
 - **Runs:** at most 20 an account in 24 hours (10.2).
 - **MiroFish:** separate service, unmodified, pinned as a submodule. See `MIROFISH-CHANGES.md`.
+
+## Phase 7: export, delete and privacy
+- **"Delete all data" removes the account too,** email address included. The same address can sign in again and starts empty.
+- **Saved weather is cleared whole** on account deletion: its rows name no owner, only places and dates.
+- **Export is one zip of CSV files,** built in the request and streamed, because Vercel caps a plain answer at 4.5 MB.
+  The zip writer is our own (`lib/zip.ts`), so no new dependency. Model internals and sign-in secrets are left out, and the README in the zip says so.
+- **Two privacy switches,** both on until turned off: weather lookups and language-model summaries. Card codes stay a choice made at each import.
+- **A new table** must be added to the export (`lib/export.ts`) or to the list of left-out tables in `test/account.test.ts`, which also checks that deletion empties it.
 
 ## Decided by the owner, 2026-12-29
 - **Sign-in:** build it now, alongside Phase 2.

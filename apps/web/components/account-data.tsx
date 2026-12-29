@@ -62,7 +62,7 @@ export function ExportData({ account: { data, load } }: { account: Account }) {
 
 const SWITCHES: { key: 'weather_lookup' | 'ai_summaries'; label: string; about: string }[] = [
   { key: 'weather_lookup', label: 'Look up the weather for my stops', about: 'Sends each stop’s date and its place, rounded to about a kilometer, to Open-Meteo. When it’s off, you can still type the weather in.' },
-  { key: 'ai_summaries', label: 'Let a language model write forecast summaries', about: 'Sends the finished figures and your location names, never your stops, sales log or addresses. When it’s off, summaries use fixed sentences. The figures are the same either way.' },
+  { key: 'ai_summaries', label: 'Let a language model write forecast summaries', about: 'Sends your plan, the finished figures and your location names, never your stops, sales log or addresses. When it’s off, summaries use fixed sentences. The figures are the same either way.' },
 ];
 
 /** What may leave the app. Each switch saves at once and goes back if it couldn't. */
@@ -124,7 +124,7 @@ export function DeleteEverything({ account: { data, load } }: { account: Account
   if (step === 'idle') {
     return (
       <>
-        <p className="max-w-2xl text-ink-2">Removes your account and everything in it, on every device. You see what that is before it happens.</p>
+        <p className="max-w-2xl text-ink-2">Removes your account and everything in it, and signs you out everywhere. You see what that is before it happens.</p>
         <Button kind="quiet" className="mt-3" onClick={() => setStep('asking')}>Delete everything</Button>
       </>
     );
@@ -141,7 +141,7 @@ export function DeleteEverything({ account: { data, load } }: { account: Account
           {changes.length > 0 && <li>{many(changes.length, 'change')} on this device not sent yet</li>}
           <li className="wrap-anywhere">The account for {data.email}{data.businesses.length > 1 && `, with ${data.businesses.join(', ')}`}</li>
         </ul>
-        <p className="mt-2">This can’t be undone. Copies in backups are gone within 30 days. <a href="/api/account/export" download className="font-bold underline underline-offset-4">Download a copy first</a> if you may want it later.</p>
+        <p className="mt-2">This can’t be undone. Copies in backups are gone within 30 days. Another device you used keeps its copy until you sign in on it again or clear its browser data. <a href="/api/account/export" download className="font-bold underline underline-offset-4">Download a copy first</a> if you may want it later.</p>
         {problem && <FieldError>{problem}</FieldError>}
       </Notice>
     </div>

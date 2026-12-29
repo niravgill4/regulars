@@ -1,8 +1,9 @@
 // Downloading everything, deleting everything, and what may leave the app.
+import { readFileSync } from 'node:fs';
 import { expect, test } from './town';
 import { account } from './account-server';
 import { checkAt, SIZES } from './checks';
-import { setUp } from './helpers';
+import { setUp, signIn, synced } from './helpers';
 
 test('says what is stored, and deleting it clears this device', async ({ page }) => {
   await setUp(page);
@@ -70,6 +71,36 @@ test('offline, and back again', async ({ page, context }) => {
   await expect(page.getByRole('switch').first()).toBeDisabled();
   await context.setOffline(false);
   await expect(page.getByRole('switch').first()).toBeEnabled();
+});
+
+test('downloads, switches and deletes for real', async ({ page }) => {
+  const email = await signIn(page);
+  await setUp(page, { signedIn: true });
+  await synced(page);
+  await page.goto('/settings');
+  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^regulars-export-\d{4}-\d\d-\d\d\.zip$/);
+  expect(readFileSync(await file.path()).subarray(0, 2).toString()).toBe('PK');
+
+  const weather = page.getByRole('switch', { name: 'Look up the weather for my stops' });
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
+  await weather.click();
+  await saved;
+  await page.reload();
+  await expect(weather).not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '1 location' })).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, delete everything' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  expect(await page.evaluate(async () => (await fetch('/api/account/data')).status)).toBe(401);
+  // The same address starts over, with nothing left.
+  await signIn(page, email);
+  await expect(page.getByLabel('Truck name')).toBeVisible();
 });
 
 for (const size of SIZES) test(`every state at ${size.width}px`, async ({ page, isMobile }) => {
